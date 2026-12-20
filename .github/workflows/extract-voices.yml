@@ -1,0 +1,30 @@
+name: Extract voices temporary
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract assets voices from itch zip
+        run: |
+          set -euo pipefail
+          unzip -l dragon-raid-squad-i-itch.zip | head -n 60
+          mkdir -p /tmp/game
+          unzip -q dragon-raid-squad-i-itch.zip -d /tmp/game
+          SRC=$(find /tmp/game -type d -path '*/assets/voices' | head -n 1)
+          if [ -z "$SRC" ]; then SRC=$(find /tmp/game -type d -name voices | head -n 1); fi
+          echo "Source: $SRC"
+          test -n "$SRC"
+          COUNT=$(find "$SRC" -type f -iname '*.mp3' | wc -l)
+          echo "MP3 count: $COUNT"
+          test "$COUNT" -eq 306
+          mkdir -p assets/voices
+          cp -R "$SRC"/. assets/voices/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q dragon-raid-squad-i-itch.zip
+          git add assets/voices
+          git commit -m "Add assets/voices (306 mp3s)"
+          git push
