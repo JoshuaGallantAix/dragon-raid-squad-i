@@ -8514,62 +8514,19 @@ var FS=[
 ' col+=_ok*_ok*vec3(0.11,0.082,0.05);}',
 'float nearK=1.0;',
 'if(uNearFade>1.5)nearK=smoothstep(0.55,2.35,camDist0);',
-'else if(uNearFade>0.5){nearK=smoothstep(0.35,1.35,camDist0);',
-/* OCCLUDER TUNNEL FADE (owner: no camera zoom/top-down near
-   pillars/walls): the eye NEVER pulls in - instead static
-   fragments blocking the eye->Paladin sightline dither away
-   in a wide ANGULAR tunnel around that line, so a pillar or
-   wall behind the player opens a see-through hole big enough
-   for the whole party and the framing stays exactly where
-   the player put it. The hole radius grows with distance
-   from the eye (0.26 x range, ~2.5m at a wall the player is
-   standing against) instead of tapering to a 0.9m pinhole
-   that left stone filling the screen; side walls beside the
-   player sit outside that cone and stay solid. Floors at/
-   below the player's level are excluded (no hole in the
-   ground, no dark stripe through lava); raised slabs above
-   him fade. */
-/* BOSS-ROOM RUINED FIX (owner screenshot, first pillars max
-   zoom): the carpet fix moved geoNy to the true face normal,
-   which also exempted every SLOPED cave-rock face (geoNy
-   0.72-0.94, the domed shell over the entrance) from the
-   occluder fade - those faces stayed as giant black planes
-   framing the screen while the rest of the wall dithered.
-   Bands now: flat floors/carpet/stair tops (geoNy>=0.94,
-   carpet top is exactly 1.0) NEVER dither; sloped rock
-   (0.72-0.94) dithers only ABOVE the sightline, so an
-   undulating floor below it never holes; wall-like faces
-   (<0.72) keep the full clear incl. below the sightline. */
-' if(geoNy<0.94){',
-'  vec3 _seg=uCamTarget-uCam;',
-'  float _tt=dot(vWorld-uCam,_seg)/max(dot(_seg,_seg),0.001);',
-'  if(_tt>0.0&&_tt<0.985){',
-'   float _rad=length(vWorld-(uCam+_seg*_tt));',
-'   float _segLen=length(_seg);',
-'   float _hole=max(mix(2.6,1.6,_tt),0.26*_segLen*_tt);',
-/* NEAR-EYE WALL CLEAR (owner: blue border/artifact at max zoom
-   around the first boss-room pillars): zoomed all the way out
-   the eye backs through the entrance/south wall, and the old
-   ~25-degree tunnel left that wall framing the screen with a
-   dithered hole into the void. The wide clear (~51 degrees,
-   rim off-frame) must hold while the occluder is anywhere
-   between eye and Paladin: at the entrance (player z=14, eye
-   z=28) the south wall sits at _tt=0.57, past the old 0.38
-   taper start, so it framed the screen black (owner). Full
-   wide to _tt=0.58, tapering to the normal tunnel by 0.86 so
-   a pillar BESIDE the player stays solid stone with only the
-   sightline opened. Camera distance/pitch/yaw never move. */
-'   float _wideK=1.0-smoothstep(0.58,0.86,_tt);',
-'   _hole=max(_hole,_wideK*1.25*_segLen*_tt);',
-'   float _lineY=mix(uCam.y,uCamTarget.y,_tt);',
-/* the height gate drops with the wide clear for WALL faces: a
-   near-eye wall must clear BELOW the sightline too, or its
-   lower half still frames the bottom of the screen (owner
-   screenshot). Sloped rock keeps the sightline gate (above);
-   flat floors never enter here; pillar-side wall bases at
-   _tt>0.86 keep the old gate exactly. */
-'   float _gate=geoNy<0.72?mix(_lineY-0.7,-2.0,_wideK):_lineY-0.7;',
-'   if(vWorld.y>_gate)nearK=min(nearK,smoothstep(_hole*0.88,_hole,_rad));}}}', /* only geometry reaching the sightline fades; wall bases/floor edges below it stay solid, and the dither rim is thin instead of a wide noise band */,
+'else if(uNearFade>0.5)nearK=smoothstep(0.12,0.35,camDist0);', /* lens-clip only: walls beside the contained eye stay solid, no black corridor edges, no eye-holes (owner) */
+/* No occluder fade (owner): walls/pillars/jumbotron solid,
+   camera contained inside the map instead. */
+/* WALLS ARE SOLID (owner screenshot: eye-holes through walls
+   to his character are NOT wanted): the occluder tunnel fade
+   is deleted whole. No static fragment ever dithers away to
+   reveal the Paladin - the camera stops inside the map /
+   before solid architecture instead (containCamDist), so a
+   wall, pillar or the jumbotron between eye and player is
+   never crossed and never needs a hole. The only static fade
+   left is lens-clip within 0.35m, and the jumbotron box is
+   exempt even from that: solid at any zoom (owner). */
+'if(abs(vWorld.x)<3.1&&vWorld.z>96.9&&vWorld.z<103.1&&vWorld.y>4.4)nearK=1.0;',
 /* animated emissive: flame tongues, lava flow, crystal glints
    instead of flat saturated cones */
 'vec3 em=srgb(uEmissive)*uPulse*0.50*(1.0-uPlain)*nearK;',
@@ -11661,7 +11618,8 @@ var breathDir=[0,-0.25,1],breathFrom=[0,5.4,-13.7];
 var walkPhase=0.25,strikePhase=0,dragonClipPhase=0.3,roarPhase=0;
 var camYaw=0,camPitch=0.35,
     camDist=(window.innerWidth<window.innerHeight*0.8?15.0:12.6); /* spawn framing: BOTH food west + potion east stalls, keepers, monitor + party fully in frame with margin (owner: no vendor - stalls sat at the frame edges); drag + wheel after, never auto */
-var camDistEff=camDist; /* always the player's zoom - geometry never shortens it (owner) */
+var camDistEff=camDist; /* player's zoom, shortened only by map containment (owner) */
+var camContainEff=null; /* eased-out containment distance */
 var facingYaw=Math.PI; /* Paladin facing: WASD moves relative to THIS,
    not the camera, so orbiting to a front view never swings the
    camera back behind him when he walks. Right-drag turns facing. */
@@ -12454,6 +12412,78 @@ function cameraBlocked(x,y,z){
       if(camCircleHit(x,y,z,g.x,g.z,0.58,groundHeight(g.x,g.z)+2.6))
         return true;}
   return false;}
+/* CAMERA CONTAINMENT (owner: camera must not leave the map -
+   max zoom up against a wall showed outside the map, corridor
+   edges turned black): the eye ray stops at the OUTER shell
+   and solid architecture - arena dome/rim, corridor walls +
+   ceiling, flare/hub walls + vault, sealed south wall, grand
+   door lintel, dais wall, bleacher stone, stalls, thrones and
+   the jumbotron (solid, never fades - owner), plus pillars,
+   rim rocks and tall props: with the eye-hole fade deleted
+   (owner), the eye stopping before solid geometry is the
+   only way walls stay solid AND the Paladin stays visible.
+   Bodies/dragon are not colliders (they lens-fade). Bounds
+   sit ~0.3m inside the visual shell - inside the player's
+   own 0.42m body radius, so hugging a wall with the camera
+   behind him never collapses the eye. */
+function cameraOutsideMap(x,y,z){
+  if(y<groundHeight(x,z)+0.55)return true;
+  if(z<19){var _r=Math.hypot(x,z);
+    if(_r>23.35&&z<17.8)return true;
+    var _er=_r/23.6,_ey=(y-1.0)/15.0;
+    if(_er*_er+_ey*_ey>1.0)return true; /* cave dome */}
+  if(z>=18.5&&z<80&&(Math.abs(x)>corrHalfW(z)-0.28||y>8.3))
+    return true; /* corridor walls + ceiling */
+  if(z>78.6&&z<80.6&&y>6.0&&Math.abs(x)<3.6)return true;
+  if(z>127.35)return true; /* sealed south wall */
+  if(z>=74&&z<133&&(Math.abs(x)>16.95||y>14.1))return true;
+  if(z>74&&z<133){
+    if(z>119.6&&z<121.4&&Math.abs(x)>4.35&&y<4.7)return true;
+    if(z>81.5&&z<118.5&&Math.abs(x)>8.15&&
+       y<groundHeight(x,z)+0.95)return true;
+    if(z>=74&&z<84&&Math.abs(x)>4.55+(z-74)/10*12.05-0.3)
+      return true; /* north flare walls */
+    var i;
+    for(i=0;i<HUB_RECTS.length;i++)
+      if(camRectHit(x,y,z,HUB_RECTS[i],4.3,0.32))return true;
+    if(Math.abs(x)<3.0&&z>97.0&&z<103.0&&y>4.7&&y<8.1)
+      return true; /* jumbotron: solid, eye stops at its face */
+    for(i=0;i<ROYAL_RECTS.length;i++)
+      if(camRectHit(x,y,z,ROYAL_RECTS[i],
+        i<4?7.5:(i>=6?7.4:4.45),0.32))return true;}
+  var j;
+  if(z<28){for(j=0;j<PILLARS.length;j++)
+      if(camCircleHit(x,y,z,PILLARS[j].x,PILLARS[j].z,
+        PILLARS[j].r+0.32,12))return true;
+    for(j=0;j<OBS.length;j++)
+      if(camCircleHit(x,y,z,OBS[j].x,OBS[j].z,
+        OBS[j].r+0.30,5.6))return true;}
+  /* tall props only (arch pillars, lamps, banner poles): low
+     flame bowls beside the lane must not collapse the eye
+     every 9m of corridor - they lens-fade at the eye instead */
+  if(z>18.5&&z<200)for(j=0;j<PROP_CIRCLES.length;j++){
+    var pc=PROP_CIRCLES[j];
+    if(pc.y1>4&&Math.abs(z-pc.z)<2.6&&
+       camCircleHit(x,y,z,pc.x,pc.z,pc.r+0.32,pc.y1))return true;}
+  return false;}
+/* longest eye distance along target->eye that stays in the map */
+function containCamDist(tx,ty,tz,dx,dy,dz,dist){
+  var prev=0,d=0.3;
+  while(d<dist){
+    if(cameraOutsideMap(tx+dx*d,ty+dy*d,tz+dz*d)){
+      var lo=prev,hi=d;
+      for(var k=0;k<10;k++){var mid=(lo+hi)/2;
+        if(cameraOutsideMap(tx+dx*mid,ty+dy*mid,tz+dz*mid))hi=mid;
+        else lo=mid;}
+      return Math.max(0.28,lo);}
+    prev=d;d+=0.22;}
+  if(cameraOutsideMap(tx+dx*dist,ty+dy*dist,tz+dz*dist)){
+    var lo2=prev,hi2=dist;
+    for(var k2=0;k2<10;k2++){var mid2=(lo2+hi2)/2;
+      if(cameraOutsideMap(tx+dx*mid2,ty+dy*mid2,tz+dz*mid2))hi2=mid2;
+      else lo2=mid2;}
+    return Math.max(0.28,lo2);}
+  return dist;}
 function lineOccluded(x,y,z){
   if(!camEye)return false;
   for(var i=2;i<=10;i++){var t=i/12;
@@ -12461,17 +12491,6 @@ function lineOccluded(x,y,z){
         sy=camEye[1]+(y-camEye[1])*t,
         sz=camEye[2]+(z-camEye[2])*t;
     if(!cameraBlocked(sx,sy,sz))continue;
-    /* a blocker inside the faded sightline tunnel is see-through
-       on screen, so it must not dim the nameplate either */
-    if(camTargetSmooth){
-      var gx=camTargetSmooth[0]-camEye[0],
-          gy=camTargetSmooth[1]-camEye[1],
-          gz=camTargetSmooth[2]-camEye[2];
-      var gt=Math.max(0,Math.min(1,
-        ((sx-camEye[0])*gx+(sy-camEye[1])*gy+(sz-camEye[2])*gz)/
-        Math.max(gx*gx+gy*gy+gz*gz,0.001)));
-      if(Math.hypot(sx-(camEye[0]+gx*gt),sy-(camEye[1]+gy*gt),
-                    sz-(camEye[2]+gz*gt))<1.05)continue;}
     return true;}
   return false;}
 /* ALL models resident before the veil lifts - and the veil
@@ -28656,12 +28675,16 @@ function frame(ts){
     updateEggs(dt);
     updateBones(dt);
     updateSquad(dt);
-    /* CAMERA: smoothed target + eased wheel zoom ONLY. Geometry
-       NEVER moves the eye (owner: close to pillars/walls it
-       zoomed in looking down - remove these camera changing
-       bugs): no collision pull-in, no ground clamp, no fallback
-       shove. Distance/pitch/yaw stay exactly as set; blocking
-       stone dither-fades in the shader instead. */
+    /* CAMERA: smoothed target + eased wheel zoom. Pitch/yaw stay
+       exactly as set, never auto top-down. Distance is the
+       player's zoom, shortened ONLY by map containment (owner:
+       camera must not leave the map): the eye stops inside the
+       outer shell / at solid architecture (walls, ceiling,
+       jumbotron) instead of backing through them into the
+       black void, and never through a pillar/prop either -
+       walls are solid, no eye-holes (owner). Pull-in is
+       instant (never outside, not one frame), recovery eases
+       back out so walking along a wall never pumps. */
     var cp=Math.cos(camPitch),sp2=Math.sin(camPitch);
     camTargetY+=((playerHP<=0?0.55:1.5)-camTargetY)*
       (1-Math.exp(-dtRaw*4)); /* orbit the corpse, not empty air */
@@ -28676,7 +28699,13 @@ function frame(ts){
       camTargetSmooth[2]+=(rawTarget[2]-camTargetSmooth[2])*tk;}
     var target=camTargetSmooth.slice(),camYawEff=camYaw;
     var cdx=Math.sin(camYaw)*cp,cdy=sp2,cdz=Math.cos(camYaw)*cp;
-    camDistEff=camDist; /* the player's zoom, unmodified by walls */
+    var _allowed=containCamDist(target[0],target[1],target[2],
+      cdx,cdy,cdz,camDist);
+    if(camContainEff===null||_allowed<camContainEff)
+      camContainEff=_allowed;
+    else camContainEff+=(_allowed-camContainEff)*
+      (1-Math.exp(-dtReal*5));
+    camDistEff=camContainEff; /* zoom, contained inside the map */
     camEye=[target[0]+cdx*camDistEff,
             target[1]+cdy*camDistEff-landDip*0.22,
             target[2]+cdz*camDistEff];
@@ -28684,7 +28713,7 @@ function frame(ts){
     if(frameNo%15===0)window.__raid.camera={yaw:Math.round(camYaw*1000)/1000,
       pitch:Math.round(camPitch*1000)/1000,dist:camDist,
       effDist:Math.round(camDistEff*100)/100,
-      autoZoom:false,collisionPullIn:false,occluderFade:'near-eye-wall-clear+wide-angular-tunnel',
+      autoZoom:false,containment:'eye-inside-map-shell',occluderFade:'none-walls-solid-no-eye-holes',monitorSolid:true,
       locked:camLocked(),dragging:dragging};
     if(shake>0){
       shake=Math.max(0,shake-dt*0.8);
@@ -28910,7 +28939,7 @@ function frame(ts){
           else if(mn==='hub_crystal')em=[0.2,1.2,1.45];
           o=pr._opts={tex:null,tint:[1,1,1],emissive:em,
             nearFade:true,detail:1.15,
-            cullBack:mn==='hub_screen', /* stone wall strips double-sided or black void; monitor screens backface-cull so the far face never shows mirrored/upside-down through the near face when it near-fades (owner jumbotron) */
+            cullBack:mn==='hub_screen', /* stone wall strips double-sided or black void; monitor screens backface-cull so the far face never shows mirrored/upside-down through the near face; the jumbotron is solid - shader exempts its box from every fade (owner) */
             spec:mn==='hub_gold'?0.9:0.05,pulse:1,
             _pulse:mn==='hub_flame',_screen:mn==='hub_screen'};
           if(o._screen)o.emissive=[0,0,0];}
