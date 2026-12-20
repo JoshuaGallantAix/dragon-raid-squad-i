@@ -8120,7 +8120,7 @@ var QUALITY_PROFILES={
      38m where it used to run and fade to nothing) and keeping
      the cheap sqrt tonemap + flat mist below 0.95. */
   low:{label:'Low',dprCap:1.5,dprScale:0.95,particles:0.80,
-    detail:0.75,crowd:1,crowdBuckets:5,crowdCell:0.165,aniso:16,monitorMs:1000,
+    detail:0.75,crowd:1,crowdBuckets:3,crowdCell:0.23,aniso:16,monitorMs:1000, /* hub culling pass: 3 shared pose buckets (was 5: crowd was 40 of 191 spawn draws) + coarser crowd cluster (was 0.165: crowd 47.9k of 140.6k spawn tris); gambler count/packed bleachers unchanged, per-gambler bob/sway/dance unchanged */
     shadowStride:2,maxPixels:2400000}};
 var qualityDetail=1,crowdStrideBase=1,crowdBuckets=12,crowdCell=0.065,
     qualityAniso=8,monitorMs=500,crowdShadowStride=2,
@@ -8287,7 +8287,7 @@ window.__raid.polish={noAtmosphericSpecks:true,lowAniso16:true,lowParticles72:tr
   boneFullTierDetail:true,boneFlatOutline:true,gpuPostBloom:true,gpuHeroRim:true,
   heroesWelcome:true,coinShowerOnReturn:true,crowdApplause:true};
 window.__raid.release={ourEndFinished:true,animation:'per-transition crossfade (strike/cast 0.10s, locomotion 0.20s), stride-matched gait, game-time blend clock',material:'distance-faded specular (no far shimmer), triplanar detail, FXAA/MSAA by tier, aniso by tier',audio:'LUFS table verified exact vs ffmpeg loudnorm spot-check, HRTF surround, dragon-speech priority, glue compressor + brick-wall limiter, suspend on hidden tab',controls:'blur/hidden clears keys+mouse-walk+auto-walk+stick+drag, Tab/Space focus guard, wheel deltaMode normalised, middle-mouse Holy Strike, both-buttons walk, auto-walk =',packaging:'meta description/theme, noscript + WebGL/shader/context error surfaces, dead duplicate removed, JS syntax checked',ownerGates:'owner screen/ears verdict + Intel-UHD FPS still gate 100%'};
-window.__raid.milestone='BOSS ROOM RUINED FIX (owner screenshot, first pillars max zoom: black void, floating crystals, party gone): root cause was portal culling vs the occluder fade fighting - zoomed out the eye backs through the south wall into the corridor and the shader fades that wall by design, but portalVisible/portalVisibleBox assumed solid walls and culled the boss room behind it (simulated on the real cave cells: north+east+west wall cells, thousands of tris, plus party/eggs; crystals in 90m cells survived, hence floating). A portal plane now only culls targets on the far side of BOTH eye and Paladin - his own room always renders; spawn/corridor culling measured unchanged. Also the carpet geoNy change had exempted sloped cave-rock faces (0.72-0.94) from the occluder fade, leaving black rock planes framing the screen: flat floors/carpet (>=0.94) never dither, sloped rock dithers above the sightline only, walls keep the full clear. Wide clear now holds to _tt=0.58 (entrance south wall sits at 0.57 at max zoom, past the old 0.38 taper) tapering by 0.86 so pillars beside the Paladin stay solid. Nothing else changed. '+'JUMBO SCREEN + CROWD BONE GOLD FIX (owner live video): (1) centre monitor text rendered upside down/mirrored - canvas was drawn Y-flipped AND uploaded UNPACK_FLIP_Y on top of GLB screen UVs (v=1 bottom/v=0 top), three flips netting inverted glyphs; canvas now draws upright and uploads flipY=false, all 4 faces. (2) crowd bone piles paid nothing on pickup (coded no-coin); owner: crowd bones are worth gold - each crowd pile now credits +5 gold to the bag with coin toss + plus-5-gold feedback, group bones keep +1/4 dragon coin. '+'RED CARPET DISAPPEARING WALKING FORWARD FIX (owner, live): root cause was the bluefix near-eye wide clear meeting smooth box normals - carpet/dais/stair slab tops share corner verts with their sides, so interpolated normal.y on the carpet top is 0.577, under the shader 0.72 floor-exemption gate, and the occluder tunnel dithered the carpet away between eye and Paladin (height gate that used to spare it dropped in the wide clear). geoNy now comes from the true geometric derivative normal (carpet top = 1.0, exempt; walls ~0, still fade; no-derivative fallback unchanged). Why live-only: the wide clear shipped in the bluefix live build; earlier builds spared the carpet by the height gate. '+'ARCH BEHIND THRONES -> FLAG (owner screenshot: why is this arch behind the thrones, it should be a flag): the old arched-alcove concentric stone/gold arch + posts left on the west far wall when the thrones centred are deleted whole from royal_gallery.glb (264 rock + 216 gold tris, corner-matched exact, wall/braziers untouched) and replaced with a red/gold flag banner mirrored from the east wall flag (192 red + 12 gold rod tris into existing prims, zero new draw calls, net -276 tris) so the far wall reads flag | twin throne flags | flag; royal_gallery_blender.py arch section deleted + west banner added; GLB cache-bust v=20261219n. Nothing else changed. '+'BOSS-ROOM ARTIFACTS FIX (owner screenshot: more artifacts in the boss room): (1) far floor grey/metallic sheen killed at the root - env fresnel now guards on geometric up-ness at any distance (stoneK2/wetK are 0 past the detail fade, so the far floor took full sheen), wet crystal-glow spec cut to a whisper; (2) Priest bubble no longer blows out to a white egg (additive alpha 0.95->0.36, halo halved, bloom 0.38->0.27 with a higher knee); (3) shape-4 ground decals/puddles no longer fall into the bubble stripe shader; (4) floating speckle clusters gone - particles fade with distance and sub-pixel size instead of pinning at 1px full-bright, ambient dust box removed whole, hoard/gold/crystal emitters halved. No gameplay, draw-count or frame-cost increase. '+'HEROES WELCOME COIN SHOWER (owner: crowd throws the gold coins at the party after the dragon kill, when the party walks back into the King and Queen room, with cheers and applause): the 200 first-kill coins no longer rain in the dragon room at the kill - the kill arms a saved pending welcome (crowdCoinsPending survives reload/wipe), and crossing back into the hall past the arch alongside the bleachers fires it: arms-up cheer surge, beer drinking, royal celebration, recorded cheer voices, a new sustained two-stand applause sound (second wave mid-shower), and on the first kill only exactly 200 gold coins thrown from real bleacher gamblers raised hands arcing down onto each party member over ~6s, 40 gold each credited as the shower starts; later kills get the cheers+applause welcome with no coins, per the standing first-kill-only law. Kill-moment crowd cheer/beer and everything else unchanged. '+'OUTLINE/BONES/GPU COMPLETION (owner repeat): bones now take FULL tier detail in every submission path (was capped 0.55, below Low) with masonry grout excluded in-shader for strongest-outline assets so ivory never greys into the floor; the outline floor-exclusion lifts for flat-lying skeletons and their rim widens, so dragon-room bones read from above; GPU-enhanced boots (detected High/Ultra or GPU enhancements On) now get the FXAA+sharpen+bloom post chain too (best machines previously missed bloom), plus a gpuK hero rim and richer grade - Low/Medium shader cost and every draw count unchanged. '+'RE-OUTLINE + DETAIL EVERY ASSET, BONES READABLE, GPU ENHANCEMENTS (owner: skeletons in the dragon room hard to see after the detail pass, bones are assets, assets are everything, full detail pass, do not compromise frames, push GPU graphics via the Options detection): (1) SILHOUETTE OUTLINE on every asset in the shared shader - bodies, dragon, eggs, gear, vendors, crowd, statics and bones all get a warm dark rim at grazing angles (floors, flames, monitor, transparent discs excluded, distance-faded, zero extra draws). (2) BONES are first-class assets again: ivory tint lifted, warm emissive floor so they never sink to black, ivory sheen spec, strongest outline, and they no longer take the masonry grout/cavity treatment that greyed them into the floor; player/crowd bone piles same treatment. Charred bones still darken, less deeply. (3) GPU ENHANCEMENTS for good computers: High detail 1.25 / Ultra 1.40 unlock a third triplanar detail octave, detail ranges extended (grain to 60m, fine to 34m), stronger derivative bump to 52m, boosted specular/env reflection and outline - all shader-side, gated by the detected tier in Options with a GPU enhancements Auto/On/Off control (Auto = High/Ultra detected; Off caps detail at Medium; On forces it). Low/Medium shader cost unchanged, no extra draws anywhere, MSAA stays High/Ultra. '+'CAMERA NEVER AUTO-ZOOMS (owner: close to pillars/walls the camera zoomed in looking down - remove these camera changing bugs): the collision ray pull-in is DELETED whole (it collapsed the eye to 0.45m whenever a wall/pillar sat behind the Paladin, plus a ground-clamp and a fallback shove toward the target that steepened the view into top-down). Camera distance/pitch/yaw are now exactly what the player set, always - geometry never moves the eye. Instead the wall/pillar fragments blocking the eye-to-Paladin sightline dither-fade in the static shader (tunnel fade around the sightline, floors the player stands on excluded), so standing against a pillar keeps the same framing and you see through the blocking stone. Nameplate occlusion ignores blockers inside that faded tunnel. '+'FIDELITY PUSH (owner: keeping everything the same, further push asset detail / environment polish / graphical fidelity): derivative bump relief from the existing triplanar grain + carved grout/tile + cloth weave (real light-catching surface relief on stone, gear, cloth, skin; distance-faded, flames/monitor excluded, Low included), cavity AO + wall-base grounding AO, wet-stone floors (ripple relief + env/glow sheen, carpet/gold excluded), glow-rig specular glints from braziers/hoard, grain-varying roughness + Schlick fresnel spec, mid-tone saturation grade, two-lobe contact shadows, threshold bloom (quarter-res bright-pass + 2x separable gaussian, composited in the FXAA resolve; MSAA tiers unchanged direct), finer load-time geometry cells on Low/Medium (skinned 0.072/0.0285, hub 0.092, gallery 0.40, corridor/cave 0.35, egg 0.16, bone 0.115/0.043, display 0.076, crowd cells finer every tier), DPR caps up (Low 1.5, Medium 1.6, High 2.0; pixel budget + measured warmup still lock sustainable scale, supersample ceiling 122%), particle density up (Low 80%), monitor texture 1024x512 (same layout at 2x), particle hot cores, smoother Priest bubble. Gameplay, layout, content, UI, audio exactly as they were. '+'IDLE DANCE (owner: entire party and crowd dance when idle): Paladin (after ~2.2s standing), all 4 squad, nun, Doomguard and pet dance in place on one shared tempo with per-character styles (arms-up wave / side groove / fist pump, hip sway, chest counter-roll, head bob, alternating knee steps, wing/tail sync on the demons), eased in after ~1.1s settled and eased out fast the instant they move, cast, channel, shout, roll, get knocked back, fear lands, a ritual runs or a fight starts - positions never drift, so the idle bounce/shake fix stands. The bleacher crowd dances whenever it is idle (no aggro, no cheer surge, no panic) in the same three styles by bucket with dance bob/sway/squash per gambler; fight = cheer, kill = cheer surge, dragon in the hall = panic, exactly as before. Vendors, royals and town NPCs unchanged. Everything else exactly as it was. '+'PARTY IDLE BOUNCE/SHAKE FIXED (owner): follow formation and camp arc pulled each idle raider to two spots ~2m apart every frame, plus a sin() pacing target that never let anyone arrive and live-facing spots that orbited the party when the tank turned in place. Now one owner: anchored static arc spots with a settle deadband - walk there once, stand, breathe, face the tank; far raiders still follow-catch-up until near. Everything else unchanged. '+'WHITE SPECKS REMOVED + FINAL MAX DETAIL / OPTIMIZATION / POLISH (owner): ambient dust motes deleted whole in arena, corridor and King & Queen room, white cave drips deleted whole - no white atmospheric specks anywhere; colored object-tied embers/sparkles (braziers, lava, hoard, crystals) and soft ground mist stay. Freed ~1k particles and 3 draw calls a frame reinvested in detail: Low (Intel UHD) anisotropy 8x -> 16x for sharper floors/walls at grazing angles and combat particle density 62% -> 72%, governor still sheds under load, decimation/detail tiers unchanged so the FPS gate holds. Frame-time stats are a true ring buffer now (no per-frame array shift). Everything else exactly as it was. '+'CROWD CELEBRATION + BEER + FEAR ICONS (owner): after EVERY dragon kill the bleacher crowd cheers for 12s and drinks beer (raised foaming mugs, cheer voices) for 14s; on the FIRST kill only they throw down exactly 200 gold coins at the party (40 each, credited, coin shower arcs in from the hall side) and no coins are thrown on any later kill (flag saved in the squad save). Two BEER VENDORS patrol the carpet edges in the King & Queen room carrying trays of mugs - click one (or Enter beside one) and buy beer for 5 gold; each beer is drunk on the spot, 3 beers triggers DRUNK: +30 max health for 1 hour (heals the 30 on trigger, stacks with Well-fed, shown in the party buff line, saved). When the dragon Fear at 5% lands, a purple FEAR skull icon bobs over every party member head (Paladin + 4 squad) for the whole 5s uncontrolled run. Everything else unchanged. '+'DRAGON ATTACK PACING (owner: more time between attacks, Priest cant heal fast enough): swipe-to-swipe 5.7/4.7/3.9s by phase -> 8.2/7.4/6.6s (her bubble 1.2s GCD + Flash Heal 1.5s + GCD + Flash Heal lands the 2nd heal 4.75s after a swipe, after the old phase-2/3 swipe); breath cd 10/8/6.5 -> 13/11.5/10, tail cd 9/7 -> 12/10; NEW global recovery 3.2s (2.6 phase 3) after every swipe/tail/breath/roar where he chases but starts no new attack - combo blast and 5% Fear exempt per owner law; phase change no longer forces a swipe 0.8s later (now a heal window); fresh pull opens with a 3s bite / 5s breath window so she bubbles first. Damage unchanged. '+
+window.__raid.milestone='WHITE COMMON ONLY (owner): green/blue/purple/orange gear tiers removed whole - this dragon and its gear vendor sell ONLY the white-glowing Common tier-1 set, retuned to the exact former orange Legendary power (mult 3.6, power .52, crit .12, same block/parry/breath-resist/glow strength, white glow); old saves with higher-tier pieces migrate to Common pieces at that same strength, nothing else changed. '+'BOSS ROOM RUINED FIX (owner screenshot, first pillars max zoom: black void, floating crystals, party gone): root cause was portal culling vs the occluder fade fighting - zoomed out the eye backs through the south wall into the corridor and the shader fades that wall by design, but portalVisible/portalVisibleBox assumed solid walls and culled the boss room behind it (simulated on the real cave cells: north+east+west wall cells, thousands of tris, plus party/eggs; crystals in 90m cells survived, hence floating). A portal plane now only culls targets on the far side of BOTH eye and Paladin - his own room always renders; spawn/corridor culling measured unchanged. Also the carpet geoNy change had exempted sloped cave-rock faces (0.72-0.94) from the occluder fade, leaving black rock planes framing the screen: flat floors/carpet (>=0.94) never dither, sloped rock dithers above the sightline only, walls keep the full clear. Wide clear now holds to _tt=0.58 (entrance south wall sits at 0.57 at max zoom, past the old 0.38 taper) tapering by 0.86 so pillars beside the Paladin stay solid. Nothing else changed. '+'JUMBO SCREEN + CROWD BONE GOLD FIX (owner live video): (1) centre monitor text rendered upside down/mirrored - canvas was drawn Y-flipped AND uploaded UNPACK_FLIP_Y on top of GLB screen UVs (v=1 bottom/v=0 top), three flips netting inverted glyphs; canvas now draws upright and uploads flipY=false, all 4 faces. (2) crowd bone piles paid nothing on pickup (coded no-coin); owner: crowd bones are worth gold - each crowd pile now credits +5 gold to the bag with coin toss + plus-5-gold feedback, group bones keep +1/4 dragon coin. '+'RED CARPET DISAPPEARING WALKING FORWARD FIX (owner, live): root cause was the bluefix near-eye wide clear meeting smooth box normals - carpet/dais/stair slab tops share corner verts with their sides, so interpolated normal.y on the carpet top is 0.577, under the shader 0.72 floor-exemption gate, and the occluder tunnel dithered the carpet away between eye and Paladin (height gate that used to spare it dropped in the wide clear). geoNy now comes from the true geometric derivative normal (carpet top = 1.0, exempt; walls ~0, still fade; no-derivative fallback unchanged). Why live-only: the wide clear shipped in the bluefix live build; earlier builds spared the carpet by the height gate. '+'ARCH BEHIND THRONES -> FLAG (owner screenshot: why is this arch behind the thrones, it should be a flag): the old arched-alcove concentric stone/gold arch + posts left on the west far wall when the thrones centred are deleted whole from royal_gallery.glb (264 rock + 216 gold tris, corner-matched exact, wall/braziers untouched) and replaced with a red/gold flag banner mirrored from the east wall flag (192 red + 12 gold rod tris into existing prims, zero new draw calls, net -276 tris) so the far wall reads flag | twin throne flags | flag; royal_gallery_blender.py arch section deleted + west banner added; GLB cache-bust v=20261219n. Nothing else changed. '+'BOSS-ROOM ARTIFACTS FIX (owner screenshot: more artifacts in the boss room): (1) far floor grey/metallic sheen killed at the root - env fresnel now guards on geometric up-ness at any distance (stoneK2/wetK are 0 past the detail fade, so the far floor took full sheen), wet crystal-glow spec cut to a whisper; (2) Priest bubble no longer blows out to a white egg (additive alpha 0.95->0.36, halo halved, bloom 0.38->0.27 with a higher knee); (3) shape-4 ground decals/puddles no longer fall into the bubble stripe shader; (4) floating speckle clusters gone - particles fade with distance and sub-pixel size instead of pinning at 1px full-bright, ambient dust box removed whole, hoard/gold/crystal emitters halved. No gameplay, draw-count or frame-cost increase. '+'HEROES WELCOME COIN SHOWER (owner: crowd throws the gold coins at the party after the dragon kill, when the party walks back into the King and Queen room, with cheers and applause): the 200 first-kill coins no longer rain in the dragon room at the kill - the kill arms a saved pending welcome (crowdCoinsPending survives reload/wipe), and crossing back into the hall past the arch alongside the bleachers fires it: arms-up cheer surge, beer drinking, royal celebration, recorded cheer voices, a new sustained two-stand applause sound (second wave mid-shower), and on the first kill only exactly 200 gold coins thrown from real bleacher gamblers raised hands arcing down onto each party member over ~6s, 40 gold each credited as the shower starts; later kills get the cheers+applause welcome with no coins, per the standing first-kill-only law. Kill-moment crowd cheer/beer and everything else unchanged. '+'OUTLINE/BONES/GPU COMPLETION (owner repeat): bones now take FULL tier detail in every submission path (was capped 0.55, below Low) with masonry grout excluded in-shader for strongest-outline assets so ivory never greys into the floor; the outline floor-exclusion lifts for flat-lying skeletons and their rim widens, so dragon-room bones read from above; GPU-enhanced boots (detected High/Ultra or GPU enhancements On) now get the FXAA+sharpen+bloom post chain too (best machines previously missed bloom), plus a gpuK hero rim and richer grade - Low/Medium shader cost and every draw count unchanged. '+'RE-OUTLINE + DETAIL EVERY ASSET, BONES READABLE, GPU ENHANCEMENTS (owner: skeletons in the dragon room hard to see after the detail pass, bones are assets, assets are everything, full detail pass, do not compromise frames, push GPU graphics via the Options detection): (1) SILHOUETTE OUTLINE on every asset in the shared shader - bodies, dragon, eggs, gear, vendors, crowd, statics and bones all get a warm dark rim at grazing angles (floors, flames, monitor, transparent discs excluded, distance-faded, zero extra draws). (2) BONES are first-class assets again: ivory tint lifted, warm emissive floor so they never sink to black, ivory sheen spec, strongest outline, and they no longer take the masonry grout/cavity treatment that greyed them into the floor; player/crowd bone piles same treatment. Charred bones still darken, less deeply. (3) GPU ENHANCEMENTS for good computers: High detail 1.25 / Ultra 1.40 unlock a third triplanar detail octave, detail ranges extended (grain to 60m, fine to 34m), stronger derivative bump to 52m, boosted specular/env reflection and outline - all shader-side, gated by the detected tier in Options with a GPU enhancements Auto/On/Off control (Auto = High/Ultra detected; Off caps detail at Medium; On forces it). Low/Medium shader cost unchanged, no extra draws anywhere, MSAA stays High/Ultra. '+'CAMERA NEVER AUTO-ZOOMS (owner: close to pillars/walls the camera zoomed in looking down - remove these camera changing bugs): the collision ray pull-in is DELETED whole (it collapsed the eye to 0.45m whenever a wall/pillar sat behind the Paladin, plus a ground-clamp and a fallback shove toward the target that steepened the view into top-down). Camera distance/pitch/yaw are now exactly what the player set, always - geometry never moves the eye. Instead the wall/pillar fragments blocking the eye-to-Paladin sightline dither-fade in the static shader (tunnel fade around the sightline, floors the player stands on excluded), so standing against a pillar keeps the same framing and you see through the blocking stone. Nameplate occlusion ignores blockers inside that faded tunnel. '+'FIDELITY PUSH (owner: keeping everything the same, further push asset detail / environment polish / graphical fidelity): derivative bump relief from the existing triplanar grain + carved grout/tile + cloth weave (real light-catching surface relief on stone, gear, cloth, skin; distance-faded, flames/monitor excluded, Low included), cavity AO + wall-base grounding AO, wet-stone floors (ripple relief + env/glow sheen, carpet/gold excluded), glow-rig specular glints from braziers/hoard, grain-varying roughness + Schlick fresnel spec, mid-tone saturation grade, two-lobe contact shadows, threshold bloom (quarter-res bright-pass + 2x separable gaussian, composited in the FXAA resolve; MSAA tiers unchanged direct), finer load-time geometry cells on Low/Medium (skinned 0.072/0.0285, hub 0.092, gallery 0.40, corridor/cave 0.35, egg 0.16, bone 0.115/0.043, display 0.076, crowd cells finer every tier), DPR caps up (Low 1.5, Medium 1.6, High 2.0; pixel budget + measured warmup still lock sustainable scale, supersample ceiling 122%), particle density up (Low 80%), monitor texture 1024x512 (same layout at 2x), particle hot cores, smoother Priest bubble. Gameplay, layout, content, UI, audio exactly as they were. '+'IDLE DANCE (owner: entire party and crowd dance when idle): Paladin (after ~2.2s standing), all 4 squad, nun, Doomguard and pet dance in place on one shared tempo with per-character styles (arms-up wave / side groove / fist pump, hip sway, chest counter-roll, head bob, alternating knee steps, wing/tail sync on the demons), eased in after ~1.1s settled and eased out fast the instant they move, cast, channel, shout, roll, get knocked back, fear lands, a ritual runs or a fight starts - positions never drift, so the idle bounce/shake fix stands. The bleacher crowd dances whenever it is idle (no aggro, no cheer surge, no panic) in the same three styles by bucket with dance bob/sway/squash per gambler; fight = cheer, kill = cheer surge, dragon in the hall = panic, exactly as before. Vendors, royals and town NPCs unchanged. Everything else exactly as it was. '+'PARTY IDLE BOUNCE/SHAKE FIXED (owner): follow formation and camp arc pulled each idle raider to two spots ~2m apart every frame, plus a sin() pacing target that never let anyone arrive and live-facing spots that orbited the party when the tank turned in place. Now one owner: anchored static arc spots with a settle deadband - walk there once, stand, breathe, face the tank; far raiders still follow-catch-up until near. Everything else unchanged. '+'WHITE SPECKS REMOVED + FINAL MAX DETAIL / OPTIMIZATION / POLISH (owner): ambient dust motes deleted whole in arena, corridor and King & Queen room, white cave drips deleted whole - no white atmospheric specks anywhere; colored object-tied embers/sparkles (braziers, lava, hoard, crystals) and soft ground mist stay. Freed ~1k particles and 3 draw calls a frame reinvested in detail: Low (Intel UHD) anisotropy 8x -> 16x for sharper floors/walls at grazing angles and combat particle density 62% -> 72%, governor still sheds under load, decimation/detail tiers unchanged so the FPS gate holds. Frame-time stats are a true ring buffer now (no per-frame array shift). Everything else exactly as it was. '+'CROWD CELEBRATION + BEER + FEAR ICONS (owner): after EVERY dragon kill the bleacher crowd cheers for 12s and drinks beer (raised foaming mugs, cheer voices) for 14s; on the FIRST kill only they throw down exactly 200 gold coins at the party (40 each, credited, coin shower arcs in from the hall side) and no coins are thrown on any later kill (flag saved in the squad save). Two BEER VENDORS patrol the carpet edges in the King & Queen room carrying trays of mugs - click one (or Enter beside one) and buy beer for 5 gold; each beer is drunk on the spot, 3 beers triggers DRUNK: +30 max health for 1 hour (heals the 30 on trigger, stacks with Well-fed, shown in the party buff line, saved). When the dragon Fear at 5% lands, a purple FEAR skull icon bobs over every party member head (Paladin + 4 squad) for the whole 5s uncontrolled run. Everything else unchanged. '+'DRAGON ATTACK PACING (owner: more time between attacks, Priest cant heal fast enough): swipe-to-swipe 5.7/4.7/3.9s by phase -> 8.2/7.4/6.6s (her bubble 1.2s GCD + Flash Heal 1.5s + GCD + Flash Heal lands the 2nd heal 4.75s after a swipe, after the old phase-2/3 swipe); breath cd 10/8/6.5 -> 13/11.5/10, tail cd 9/7 -> 12/10; NEW global recovery 3.2s (2.6 phase 3) after every swipe/tail/breath/roar where he chases but starts no new attack - combo blast and 5% Fear exempt per owner law; phase change no longer forces a swipe 0.8s later (now a heal window); fresh pull opens with a 3s bite / 5s breath window so she bubbles first. Damage unchanged. '+
 'ONE BUBBLE = ONE SWIPE, FOR REAL (owner pop quiz: bubble+blocking = 1 swipe, thats not happening in game): two leaks killed - (1) chip damage (breath/burn/hatchlings) ate the bubble pool first, so the 60 blocked swipe leaked HP through a part-eaten bubble; now a claw swipe on any bubbled raider is absorbed COMPLETELY (0 HP, blocked or not) and pops it, with a visible Bubble popped toast. (2) the Priest instantly re-bubbled the full-HP tank the frame it popped, so the bubble never visibly broke and absorbed every swipe forever; now no full-HP bubble upkeep mid-fight, heal-first after a pop on a stable target (emergency re-bubble under 50%), pre-pull bubble only - the next swipe lands on his block alone (-60%). Spell still has no cooldown and works on anyone. '+
 'AGGRO RUN-TO-TANK + PRIEST PRIORITY FIX (owner: smart AI runs to tank when they get aggro, why arent they; priest rez/heal/shield everyone and manage mana for tank priority, thats not happening in game): run-to-tank never fired because addOn only saw a hatchling at the bite instant and rangedKeepDistance kited casters AWAY before the tactic every frame, nun/generic brains had none, ripped Warriors flank-swung in melee - now hatchlings track who they chase and one central aggro check runs EVERY raider (dragon/hatchling/turned Doomguard on them) to beside the tank/off-tank before any class brain, casts dropped, telegraphs still dodged, holds beside him healing/shielding/swinging until peeled, toast names who has aggro. Priest starved because tank-to-100% hard lock never released in a real fight - now tank PRIORITY: bubble first, heal first while tank critical (<75% or unshielded <92%), shielded/stable tank lets her rez everyone (tank>Warriors>Warlock>nun), heal everyone, bubble everyone (low/aggro/ample mana), then top tank to 100%; mana reserve (tank bubble+Flash, or Flash while shielded, full rez when owed) gates all non-tank spends, emergencies dip only to one tank Flash, Smite conserves at 58+, she drinks mana potions early when dry with tank hurt/rez owed. '+
 'BUBBLE POP + WALL-STUCK FIX (owner): a dragon swipe ALWAYS bursts the Priest bubble after absorbing it - blocked swipe only dealt 60 into the 75 pool (passive block 64, geared less, squad pool rounded up past the swipe) so the bubble survived the one strike that is its whole limit; now one swipe = absorb + pop, breath/tail/hatchling still eat the pool normally. Knockback into a wall no longer sticks: kb velocity slides along the wall instead of pinning into the pocket for the whole flight, collide() depenetrates a body wedged between overlapping rocks/rim/rects to the nearest feasible point, the dragon body push resolves against walls instead of shoving the tank inside them, and the player gets the stuck-rescue the squad already had (wish input + no travel + escape probe fails in every direction = slide to nearest walkable point; pushing a flat wall never triggers it). '+
@@ -8925,7 +8925,7 @@ var disc=buildDisc();
    crowd, hatchlings, bone piles, dragon - is queued as one fan
    in a single dynamic buffer and drawn in ONE draw call instead
    of 25-60 tiny disc draws with full uniform/attrib setup each. */
-var SHADOW_MAX=128,SHADOW_SEG=36,shadowQueue=[]; /* 36-seg fan: smooth silhouette */
+var SHADOW_MAX=128,SHADOW_SEG=12,shadowQueue=[]; /* 12-seg fan: soft-disc shader falloff hides the silhouette (draw-merge pass) */
 var shadowPos=new Float32Array(SHADOW_MAX*(SHADOW_SEG+1)*3);
 var shadowNorm=new Float32Array(SHADOW_MAX*(SHADOW_SEG+1)*3);
 for(var _sni=1;_sni<shadowNorm.length;_sni+=3)shadowNorm[_sni]=1;
@@ -10219,10 +10219,18 @@ function mergeStaticPrims(model){
       /_rune$/.test(mn)?'rune':/_crystal$/.test(mn)?'crystal':
       /_gold$/.test(mn)?'gold':/_screen$/.test(mn)?'screen':
       /_(rock|stone)$/.test(mn)?'rock':'plain';
-    var key=m[1]+'|'+cls+'|'+pr.mat.tex;
+    /* REPAIR (black corridor void): corridor small classes
+       merge across all three segments into one prim per class
+       (corr_plain/gold/flame/crystal/lava/rune = 6 draws for
+       the whole lit tunnel through the arch, was 18); rock
+       stays per-segment so portal culling still bites in
+       off-axis hub views where the tunnel is behind the wall.
+       Same triangles/colours/emissive - only submissions merge. */
+    var _corrSmall=/^corr\d$/.test(m[1])&&cls!=='rock';
+    var key=(_corrSmall?'corr':m[1])+'|'+cls+'|'+pr.mat.tex;
     var g=groups[key];
     if(!g||g.vc+pr.pos.length/3>60000){
-      g={name:m[1]+'_'+cls,mat:pr.mat,parts:[],vc:0,ic:0};
+      g={name:(_corrSmall?'corr':m[1])+'_'+cls,mat:pr.mat,parts:[],vc:0,ic:0};
       groups[key]=g;order.push(g);}
     g.parts.push(pr);g.vc+=pr.pos.length/3;g.ic+=pr.idx.length;});
   order.forEach(function(g){
@@ -10324,7 +10332,7 @@ function prepareModel(model){
           pr.idx.length>300)
         decimateStaticPrim(pr,_dtier==='low'?0.16:_skinCell);
       else if(!pr.joints&&_skinCell&&
-          /^(gal|hub|corr\d)_/.test(pr.name||'')&&
+          /^(gal|hub|corr\d?)_/.test(pr.name||'')&&
           !/_screen$/.test(pr.name||'')&&pr.idx.length>1500)
         /* merged room statics were the triangle bill on Low
            (82k static tris at spawn): cluster once at load,
@@ -10334,7 +10342,7 @@ function prepareModel(model){
            benches), hub keeps 0.10 so stall goods stay readable */
         decimateStaticPrim(pr,_dtier==='low'?
           (/^hub_/.test(pr.name||'')?0.092: /* stall goods keep detail */
-           /^gal_/.test(pr.name||'')?0.40:0.35):0.041);
+           /^gal_/.test(pr.name||'')?0.52:0.46):0.041); /* hub culling: gallery cluster coarser on Low; corridor rock 0.35->0.46 + gallery 0.46->0.52 fund restoring the lit tunnel in the arch sightline within the Low hard cap with margin (chunky cave/gallery rock, silhouette unchanged) */
       var vc=pr.pos.length/3;
       pr.outPos=new Float32Array(pr.pos);
       pr.outNorm=pr.norm?new Float32Array(pr.norm):computeNormals(pr.pos,pr.idx);
@@ -10376,11 +10384,27 @@ function prepareModel(model){
            ~20 draws at spawn for geometry that is on screen whole
            anyway; only the big rock shells keep fine cells so
            portal/frustum culling still bites where tris live */
-        (/_(flame|crystal|lava|rune|screen)$/.test(pr.name||'')||
-         /^corr\d_(plain|gold)$/.test(pr.name||''))?90:
-        /^corr/.test(pr.name||'')?(_dtier==='low'?16:14):
+        /* REPAIR (black corridor void): corridor small classes
+           (floor/plain, gold, flame, crystal, lava, rune) are
+           ONE cell per segment on every tier again - the Low
+           12m split of every corridor class cost ~5 draws for
+           the near floor alone and, with the 44-68m fade,
+           truncated the lit tunnel in the arch sightline.
+           Merged, the whole tunnel floor/accents submit for
+           3 draws per class. Corridor rock keeps spatial cells
+           (18m Low / 14m else) so portal/frustum culling still
+           bites where the tris live. Small classes also merge
+           across segments (mergeStaticPrims: corr_plain etc,
+           6 draws for the whole tunnel instead of 18); rock
+           stays segmented/celled so the exact portal test can
+           still cull it in off-axis hub views. Fade ranges sit
+           past every sightline, so nothing pops. */
+        (/^corr\d?_(plain|gold|flame|crystal|lava|rune)$/.test(pr.name||''))?90:
+        (/^corr/.test(pr.name||'')&&_dtier==='low')?18:
+        (/_(flame|crystal|lava|rune|screen)$/.test(pr.name||''))?90:
+        /^corr/.test(pr.name||'')?14:
         /^gal_(plain|gold|rock)$/.test(pr.name||'')?34:
-        /^hub_(plain|gold|rock)$/.test(pr.name||'')?90:
+        /^hub_/.test(pr.name||'')?90:
         /_(plain|gold|rock)$/.test(pr.name||'')?
           (_dtier==='low'?28:22):(_dtier==='low'?18:14)
         ).forEach(function(cell){
@@ -11156,84 +11180,61 @@ var GEAR_STATS={set:'Plain cloth + wooden shield & wooden sword (starting, no ar
    bought ONE AT A TIME at the five physical stands on the dais
    with the King & Queen (helm / chest / legs / boots / weapon,
    north to south along the west edge) and equipped on the spot. One kill = about one piece
-   for one raider, never a full set. Each piece climbs its own
-   rarity ladder (white common -> orange legendary) and only
-   that piece glows, at its strategic point: helm eyes, chest
+   for one raider, never a full set. OWNER LAW: this dragon and
+   this vendor give ONLY the white-glowing Common tier-1 set -
+   there are no green/blue/purple/orange tiers here. The white
+   Common set carries the exact power the orange Legendary set
+   used to have (the tuning the owner tested and liked), and
+   only a bought piece glows, at its strategic point: helm eyes, chest
    center, leg chains, boot chains, blade/staff/shield.
    Chest = big armor, weapon = power/crit (+ Paladin shield
    block), helm = stamina + breath resistance. Stats are real
    per piece. Nun pet and Doomguard are demons - no pieces.
    ================================================================ */
+/* ONE TIER ONLY: white Common, at the former Legendary power
+   (mult 3.6 / power 0.52 / crit 0.12). No other rarity exists
+   for this dragon or this vendor. */
 var RARITIES=[
   {id:'common',   label:'Common',   glowName:'white', glow:[1,1,1],
-   css:'#f2f2f2',mult:1,   power:0.08,crit:0.03},
-  {id:'uncommon', label:'Uncommon', glowName:'green', glow:[0.22,1,0.32],
-   css:'#3dff5e',mult:1.45,power:0.16,crit:0.05},
-  {id:'rare',     label:'Rare',     glowName:'blue',  glow:[0.18,0.55,1],
-   css:'#3d9bff',mult:2.0, power:0.26,crit:0.07},
-  {id:'epic',     label:'Epic',     glowName:'purple',glow:[0.78,0.36,1],
-   css:'#c65cff',mult:2.7, power:0.38,crit:0.09},
-  {id:'legendary',label:'Legendary',glowName:'orange',glow:[1,0.55,0.08],
-   css:'#ff8c1a',mult:3.6, power:0.52,crit:0.12}];
+   css:'#f2f2f2',mult:3.6, power:0.52,crit:0.12}];
 var GEAR_KEYS=['paladin','gnome','dwarf','warlock','priest'];
 var GEAR_CHARS={
   paladin:{label:'Paladin',theme:'Dawn plate — holy light, shield + sword',
     statName:'Strength',
     base:{armor:850,stamina:18,power:14,blockChance:0.22,blockCut:0.50,
       breathBlockCut:0.42,parryChance:0.14},
-    sets:[['Dawnwatch Plate','Dawnwatch Aegis + Dawnwatch Blade'],
-      ['Sunforged Aegis','Sunforged Bulwark + Sunforged Edge'],
-      ['Radiant Bastion','Bastion of the Radiant + Radiant Brand'],
-      ['Seraphim Judgment','Seraphim Aegis + Judgment Blade'],
-      ['Eternal Dawnbrand','Dawnbrand Eternal Aegis + Dawnbrand']],
-    tints:[[1.06,1.03,0.92],[0.84,1.14,0.78],[0.72,0.94,1.38],
-      [1.08,0.74,1.38],[1.38,0.84,0.52]]},
+    sets:[['Dawnwatch Plate','Dawnwatch Aegis + Dawnwatch Blade']],
+    tints:[[1.06,1.03,0.92]]},
   gnome:{label:'Gnome Warrior',theme:'Cogwork duelist — rose steel, 2H sword',
     statName:'Strength',
     base:{armor:760,stamina:14,power:16,blockChance:0,blockCut:0,
       breathBlockCut:0,parryChance:0.12},
-    sets:[['Cogplate Duelist','Cogplate Greatsword'],
-      ['Rose-Cog Warplate','Rose-Cog Greatblade'],
-      ['Chrono-Edge Plate','Chrono-Edge Greatsword'],
-      ['Paradox Engine Plate','Paradox Greatblade'],
-      ['Timeless Cogqueen','Cogqueen Eternal Greatsword']],
-    tints:[[1.05,0.96,0.94],[0.82,1.10,0.84],[0.76,0.92,1.34],
-      [1.18,0.72,1.30],[1.36,0.80,0.56]]},
+    sets:[['Cogplate Duelist','Cogplate Greatsword']],
+    tints:[[1.05,0.96,0.94]]},
   dwarf:{label:'Dwarf Warrior',theme:'Mountain forge — rune plate, 2H axe',
     statName:'Strength',
     base:{armor:820,stamina:20,power:15,blockChance:0,blockCut:0,
       breathBlockCut:0,parryChance:0.10},
-    sets:[['Forgeguard Plate','Forgeguard Waraxe'],
-      ['Runeforged Warplate','Runeforged Waraxe'],
-      ['Mountainheart Plate','Mountainheart Waraxe'],
-      ['Anvil of Kings','Kingsbane Waraxe'],
-      ['Worldforge Titanplate','Worldforge Waraxe']],
-    tints:[[1.04,0.98,0.90],[0.86,1.08,0.80],[0.78,0.94,1.28],
-      [1.10,0.76,1.28],[1.40,0.82,0.50]]},
+    sets:[['Forgeguard Plate','Forgeguard Waraxe']],
+    tints:[[1.04,0.98,0.90]]},
   warlock:{label:'Warlock',theme:'Fel + void — soulflame robes, staff',
     statName:'Intellect',
     base:{armor:300,stamina:10,power:18,blockChance:0,blockCut:0,
       breathBlockCut:0,parryChance:0.03},
-    sets:[['Felweave Robe','Felweave Staff'],
-      ['Soulflame Vestments','Soulflame Staff'],
-      ['Voidcaller Robe','Voidcaller Staff'],
-      ['Netherlord Vestments','Netherlord Staff'],
-      ['Archfiend Eternal','Archfiend Eternal Staff']],
-    tints:[[1.02,1.05,0.96],[0.72,1.28,0.72],[0.70,0.88,1.42],
-      [1.22,0.66,1.42],[1.44,0.74,0.46]]},
+    sets:[['Felweave Robe','Felweave Staff']],
+    tints:[[1.02,1.05,0.96]]},
   priest:{label:'Priest',theme:'Dawn oracle — holy vestments, staff',
     statName:'Intellect',
     base:{armor:320,stamina:12,power:17,blockChance:0,blockCut:0,
       breathBlockCut:0,parryChance:0.03},
-    sets:[['Dawncloth Vestments','Dawncloth Staff'],
-      ['Sunpriest Robe','Sunpriest Staff'],
-      ['Radiant Oracle Vestments','Radiant Oracle Staff'],
-      ['Seraphic Benediction','Benediction Staff'],
-      ['Eternal Light Oracle','Eternal Light Staff']],
-    tints:[[1.05,1.02,0.94],[0.88,1.12,0.80],[0.78,0.96,1.34],
-      [1.12,0.78,1.34],[1.38,0.86,0.54]]}};
+    sets:[['Dawncloth Vestments','Dawncloth Staff']],
+    tints:[[1.05,1.02,0.94]]}};
 function gearSet(key,idx){
+  idx=0; /* white Common is the only tier; any legacy higher
+            index from an old save reads as Common */
   var c=GEAR_CHARS[key],r=RARITIES[idx],b=c.base;
+  var sidx=4; /* stat step of the former Legendary set: block,
+                 parry and breath resist match it exactly */
   return {key:key,rarityIdx:idx,rarity:r.id,label:r.label,
     set:c.sets[idx][0],weapon:c.sets[idx][1],theme:c.theme,
     statName:c.statName,glowName:r.glowName,glow:r.glow,css:r.css,
@@ -11242,12 +11243,12 @@ function gearSet(key,idx){
     stamina:Math.round(b.stamina*r.mult),
     powerStat:Math.round(b.power*r.mult),
     powerMult:1+r.power,crit:r.crit,
-    blockChance:Math.min(0.32,b.blockChance+(b.blockChance?idx*0.02:0)),
-    blockCut:Math.min(0.62,b.blockCut+(b.blockCut?idx*0.03:0)),
+    blockChance:Math.min(0.32,b.blockChance+(b.blockChance?sidx*0.02:0)),
+    blockCut:Math.min(0.62,b.blockCut+(b.blockCut?sidx*0.03:0)),
     breathBlockCut:Math.min(0.58,
-      b.breathBlockCut+(b.breathBlockCut?idx*0.04:0)),
-    parryChance:Math.min(0.24,b.parryChance+idx*0.02),
-    breathResist:0.06+idx*0.04};
+      b.breathBlockCut+(b.breathBlockCut?sidx*0.04:0)),
+    parryChance:Math.min(0.24,b.parryChance+sidx*0.02),
+    breathResist:0.06+sidx*0.04};
 }
 /* VENDOR LAYOUT (owner): GEAR vendor + five piece stands ON THE
    DAIS PLATFORM with the King & Queen (west row, x-8.55, vendor
@@ -11266,10 +11267,10 @@ var GEAR_SLOTS=[
   {id:'weapon',label:'Weapon',x:-8.55,z:126.5, armorF:0,   stamF:0},
   /* RED CLOAKS (owner): sixth piece, sold by the gear vendor
      himself (display cloak hangs beside him on the dais); same
-     rarity ladder/prices, NPCs mirror the pick and wear theirs */
+     white Common tier/price, NPCs mirror the pick and wear theirs */
   {id:'cloak',label:'Red Cloak',x:-3.55,z:124.6,armorF:0.10,stamF:0.10}];
-var PIECE_COIN_COSTS=[3,5,8,12,18]; /* dragon coins: 3 turn-ins = 1 Common piece */
-var PIECE_COSTS=[270,420,650,950,1400]; /* OWNER expensive: common = 3 quest turn-ins (3x90) */
+var PIECE_COIN_COSTS=[3]; /* dragon coins: 3 turn-ins = 1 white Common piece */
+var PIECE_COSTS=[270]; /* OWNER expensive: white Common = 3 quest turn-ins (3x90) */
 var KILL_GOLD=90,KILL_GOLD_CROWD=90;   /* quest turn-in pay, each raider */
 function freshPieces(){return {helm:-1,chest:-1,legs:-1,boots:-1,
   weapon:-1,cloak:-1};}
@@ -11278,7 +11279,8 @@ function sanitizePieces(p){
   if(p&&typeof p==='object')GEAR_SLOTS.forEach(function(sl){
     var v=p[sl.id];
     out[sl.id]=(typeof v==='number'&&isFinite(v))?
-      Math.max(-1,Math.min(4,v|0)):-1;});
+      Math.max(-1,Math.min(0,v|0)):-1;}); /* legacy green/blue/
+      purple/orange pieces migrate to white Common, same power */
   return out;}
 function piecesCount(pieces){
   if(!pieces)return 0;var n=0;
@@ -11296,6 +11298,7 @@ function armorCompleteTier(pieces){
   return (pieces.helm>=0&&pieces.chest>=0&&pieces.legs>=0&&
     pieces.boots>=0)?pieces.chest:-1;}
 function pieceLabel(pieces){
+  pieces=sanitizePieces(pieces);
   var owned=GEAR_SLOTS.filter(function(sl){
     return pieces&&pieces[sl.id]>=0;});
   if(!owned.length)return 'plain cloth, no pieces';
@@ -11315,8 +11318,8 @@ function pieceStats(key,pieces){
   var w=pieces.weapon,ws=w>=0?gearSet(key,w):null;
   /* GEAR SCALING (owner): EVERY piece adds HP, healing and damage
      power to the individual - weapon full weight, other pieces
-     35% each; stamina pays 3.4 HP per point (tuned exact: full legendary maxHP 343, unblocked swipe 113 + full AoE breath 58.5 = 171.5, leaves 50%;
-     full legendary swipe+AoE leaves the tank at 50%). No gear = exactly the old numbers:
+     35% each; stamina pays 3.4 HP per point (tuned exact: full white Common maxHP 343, unblocked swipe 113 + full AoE breath 58.5 = 171.5, leaves 50%;
+     full white Common swipe+AoE leaves the tank at 50% - the former Legendary tuning, unchanged). No gear = exactly the old numbers:
      very hard, do the mechanics or wipe, no mistakes. */
   var powerBonus=0,critBonus=0;
   GEAR_SLOTS.forEach(function(sl){
@@ -11357,18 +11360,18 @@ function gearCritMult(key,mult){
 /* Squad piece progress (replaces the old tier gate: there is no
    next boss to gate, only pieces left to farm for). */
 function gearGate(){
-  var party=[],pieces=0,legendary=0;
+  var party=[],pieces=0,common=0;
   if(typeof squadState!=='undefined'&&squadState.you){
     party=[squadState.you].concat(squadState.chars.filter(
       function(c){return squadState.active.indexOf(c.id)>=0;}));
     party.forEach(function(c){
       pieces+=piecesCount(c.pieces);
       GEAR_SLOTS.forEach(function(sl){
-        if(c.pieces&&c.pieces[sl.id]>=4)legendary++;});});
+        if(c.pieces&&c.pieces[sl.id]>=0)common++;});});
   }
   var total=party.length*GEAR_SLOTS.length;
   return {pieces:pieces,total:total,party:party.length,
-    legendary:legendary,ready:total>0&&legendary===total,
+    common:common,ready:total>0&&common===total,
     dragon:'Vexalor the Brood-Guard'};}
 var VENDOR_STOCK=[];
 GEAR_SLOTS.forEach(function(sl){
@@ -11407,7 +11410,7 @@ function syncGearState(){
     costs:PIECE_COSTS.slice(),killGold:KILL_GOLD,
     slots:GEAR_SLOTS.map(function(sl){return sl.id;})};
   window.__raid.gearGate=gate;
-  {var _full={helm:4,chest:4,legs:4,boots:4,weapon:4,cloak:4};
+  {var _full={helm:0,chest:0,legs:0,boots:0,weapon:0,cloak:0}; /* full white Common set */
    var _fs=pieceStats('paladin',_full);
    var _fHp=100+_fs.stamina;
    var _fArmor=(120+_fs.armor)/(120+_fs.armor+3900);
@@ -11444,7 +11447,7 @@ function syncGearState(){
           usableOn:'anyone - pre-pull on the tank, hurt tank first in the fight, then Warriors/Warlock/herself/nun/Doomguard when nobody needs healing',
           wasAbsorb:22},
        swipePlusBlastNoGear:'raid wipe (cloth 25% / mail 35% left, knockdown holds them in the wide combo blast, full cone 67.5 raw + burn)'},
-     fullLegendary:{maxHp:_fHp,swipeKnockback:Math.round(_swipe),
+     fullCommon:{maxHp:_fHp,swipeKnockback:Math.round(_swipe),
      fullAoeBreath:Math.round(_breath),
      leftPctAfterBoth:Math.round(100*(1-(_swipe+_breath)/_fHp)),
      powerMult:Math.round(_fs.powerMult*100)/100,
@@ -12675,7 +12678,8 @@ streamModel('corridor','assets/models/cave_corridor.glb',function(m){
   corridor=m;
   m.prims.forEach(function(pr){
     var seg=parseInt(pr.name.charAt(4),10);
-    if(seg>=0&&seg<3)corridorSegs[seg].push(pr);});
+    if(!(seg>=0&&seg<3))seg=1; /* merged corr_* small classes span the tunnel: draw once, with the middle segment list */
+    corridorSegs[seg].push(pr);});
   window.__raid.corridorLoaded=true;
 });
 /* ROYAL GALLERY stream-ahead (reference 02, royal_gallery_blender.py):
@@ -13140,6 +13144,68 @@ function drawBeerMug(x,y,z,yaw,tilt,scale){
   var sc=scale||1;
   draw(beerMugMesh(),mModelFull(x,y,z,yaw,tilt||0,0,sc,sc,sc),
     _beerMugOpts);}
+/* beer vendor tray+mugs merged (draw-merge pass): the silver
+   tray disc and its three foaming mugs were 4 draws per vendor;
+   one combined mesh, same geometry/colours, bobs as one unit.
+   Tray pitch (0.05) is baked into the disc verts; mug offsets/
+   scale match the old per-mug draws exactly. Spec/emissive are
+   the midpoint of the old tray/mug values. */
+var _beerTrayMesh=null,_beerTrayOpts={spec:0.5,
+  emissive:[0.04,0.028,0.02]};
+function beerTrayMesh(){
+  if(_beerTrayMesh)return _beerTrayMesh;
+  var pos=[],col=[],idx=[];
+  function quad(a,b,c,d,rgb){
+    var base=pos.length/3;
+    [a,b,c,d].forEach(function(v){
+      pos.push(v[0],v[1],v[2]);
+      col.push(rgb[0]*rgb[0],rgb[1]*rgb[1],rgb[2]*rgb[2]);});
+    idx.push(base,base+1,base+2,base,base+2,base+3);}
+  var N=12,amber=[0.92,0.52,0.12],dark=[0.42,0.24,0.10],
+      foam=[1.0,0.94,0.80],wood=[0.36,0.20,0.09];
+  /* tray disc: unit disc scaled 0.42, pitch 0.05 baked in,
+     silver stored raw to match the old constCol exactly */
+  var _cp=Math.cos(0.05),_sp=Math.sin(0.05),_db=pos.length/3;
+  pos.push(0,0,0);col.push(0.72,0.75,0.80);
+  for(var di=0;di<24;di++){
+    var da=di/24*Math.PI*2,dx=Math.cos(da)*0.42,dz=Math.sin(da)*0.42;
+    pos.push(dx,-dz*_sp,dz*_cp);col.push(0.72,0.75,0.80);}
+  for(var dj=0;dj<24;dj++)
+    idx.push(_db,_db+1+dj,_db+1+(dj+1)%24);
+  /* three mugs at the old tray offsets, scale 0.92 */
+  [[-0.24,0.10],[0.02,-0.16],[0.26,0.12]].forEach(function(off){
+    var ox=off[0],oz=off[1],oy=0.02,sc=0.92;
+    function Q(a,b,c,d,rgb){
+      quad([ox+a[0]*sc,oy+a[1]*sc,oz+a[2]*sc],
+           [ox+b[0]*sc,oy+b[1]*sc,oz+b[2]*sc],
+           [ox+c[0]*sc,oy+c[1]*sc,oz+c[2]*sc],
+           [ox+d[0]*sc,oy+d[1]*sc,oz+d[2]*sc],rgb);}
+    for(var i=0;i<N;i++){
+      var a0=i/N*Math.PI*2,a1=(i+1)/N*Math.PI*2;
+      var c0=Math.cos(a0),s0=Math.sin(a0),
+          c1=Math.cos(a1),s1=Math.sin(a1);
+      Q([c0*0.085,0,s0*0.085],[c1*0.085,0,s1*0.085],
+        [c1*0.105,0.05,s1*0.105],[c0*0.105,0.05,s0*0.105],dark);
+      Q([c0*0.105,0.05,s0*0.105],[c1*0.105,0.05,s1*0.105],
+        [c1*0.12,0.22,s1*0.12],[c0*0.12,0.22,s0*0.12],amber);
+      Q([c0*0.12,0.22,s0*0.12],[c1*0.12,0.22,s1*0.12],
+        [c1*0.125,0.26,s1*0.125],[c0*0.125,0.26,s0*0.125],dark);
+      Q([0,0.315,0],[c1*0.115,0.27,s1*0.115],
+        [c0*0.115,0.27,s0*0.115],[0,0.315,0],foam);}
+    Q([0.11,0.20,-0.03],[0.20,0.20,-0.03],[0.20,0.20,0.03],
+      [0.11,0.20,0.03],wood);
+    Q([0.185,0.20,-0.03],[0.215,0.20,-0.03],[0.215,0.07,0.03],
+      [0.185,0.07,0.03],wood);
+    Q([0.11,0.07,-0.03],[0.20,0.07,-0.03],[0.20,0.07,0.03],
+      [0.11,0.07,0.03],wood);});
+  var pp=new Float32Array(pos),ix=new Uint16Array(idx);
+  var colB=new Uint8Array(col.length);
+  for(var j=0;j<col.length;j++)
+    colB[j]=Math.round(Math.min(1,col[j])*255);
+  _beerTrayMesh={count:ix.length,posBuf:makeBuf(pp),
+    normBuf:makeBuf(computeNormals(pp,ix)),
+    colBuf:makeBuf(colB),idxBuf:makeIdx(ix)};
+  return _beerTrayMesh;}
 /* crowd drinking: a slice of the bleachers raises foaming mugs
    and tips them back, over and over, through the celebration */
 function drawCrowdBeer(){
@@ -13513,7 +13579,7 @@ function drawWoodenGear(pm,pgrey){
   var wtier=piecesForKey('paladin').weapon;
   var gset=wtier>=0?gearSet('paladin',wtier):null;
   woodenGear.prims.forEach(function(pr){
-    if(gset){ /* weapon piece: steel shield + blade, rarity glow on
+    if(gset){ /* weapon piece: steel shield + blade, white glow on
                  the blade edge (strategic), shield center glows
                  via the gear-glow pass */
       var edge=/edge/i.test(pr.mat.name||'');
@@ -14023,12 +14089,18 @@ function drawEggs(){
   var hatched=_hatchedEggs;hatched.length=0;
   eggs.forEach(function(e){
     if(Math.hypot(playerPos.x-e.x,playerPos.z-e.z)>150)return;
-    /* eggs fade continuously by camera distance 92-132m, past
-       every sightline; nothing switches at a line */
+    /* eggs fade continuously by camera distance 62-88m: the
+       tunnel eggs are IN the spawn sightline through the arch
+       (eye z~120, tunnel eggs to z~25), so they stay lit down
+       the corridor with the restored tunnel geometry; only
+       arena eggs past the mouth melt into the haze from the
+       hub. Dormant state itself stays live - culled here
+       means unrendered, never removed. Nothing switches at
+       a line. */
     var _ed=camEye?Math.hypot(e.x-camEye[0],e.z-camEye[2]):0;
-    if(_ed>132)return; /* eggs fade 92-132m, past sightlines; instanced, portal-culled */
+    if(_ed>88)return;
     if(!portalVisible(e.x,e.z,1.6*e.s+0.9))return;
-    var _ef=_ed<=92?1:Math.max(0,1-(_ed-92)/40); /* into fog, not black */
+    var _ef=_ed<=62?1:Math.max(0,1-(_ed-62)/26); /* into fog, not black */
     if((e.state==='dormant'||e.state==='hatched')&&progI){
       /* hatched shells instance too (measured: 6 hatched eggs
          were 18 body draws in heavy combat; cap transform and
@@ -14064,17 +14136,13 @@ function drawEggs(){
       else if(pr.name==='egg_membrane')draw(pr,mm,opts);
     });
   });
-  [dormant,hatched].forEach(function(list,li){
-  if(!list.length)return;
-  var meanEf=0;
-  list.forEach(function(d){meanEf+=d.ef;});
-  meanEf/=list.length;
-  var glowBase=li===0?0.55:0.85;
-  eggModel.prims.forEach(function(pr){
-    if(pr.name!=='egg_bottom'&&pr.name!=='egg_top'&&
-       pr.name!=='egg_membrane')return;
-    var em=pr.mat.emissive;
-    instancedPrimDraw(pr,list.length,function(i,mat,tint,to){
+  /* draw-merge pass: dormant+hatched share one instanced draw
+     per prim whose material emissive is zero (shell/speckle -
+     glow identical, i.e. none, for both states). Crack/membrane
+     prims keep per-list draws: dormant glow 0.55 vs hatched
+     0.85 must stay exact. Rendering only - dormant tegg state,
+     hit-burst and no-boss-pull behaviour untouched. */
+  var _eggFill=function(list,pr){return function(i,mat,tint,to){
       var d=list[i],e=d.e;
       if(pr.name==='egg_bottom')
         mModelFullInto(mat,e.x,0.02,e.z,e.yaw,0,0,e.s,e.s,e.s);
@@ -14091,22 +14159,46 @@ function drawEggs(){
       tint[to+1]=pr.tintDisp[1];
       tint[to+2]=pr.tintDisp[2];
       tint[to+3]=d.ef; /* per-instance fog fade */
-    },{spec:0.4,cat:'bodies',
-       emissive:[em[0]*glowBase*meanEf,em[1]*glowBase*meanEf,
-         em[2]*glowBase*meanEf]});
-  });
+    };};
+  var _eggMeanEf=[0,0];
+  [dormant,hatched].forEach(function(list,li){
+    if(!list.length)return;
+    var m=0;list.forEach(function(d){m+=d.ef;});
+    _eggMeanEf[li]=m/list.length;});
+  var _eggBoth=dormant.length&&hatched.length;
+  var _eggCombined=_eggBoth?dormant.concat(hatched):null;
+  eggModel.prims.forEach(function(pr){
+    if(pr.name!=='egg_bottom'&&pr.name!=='egg_top'&&
+       pr.name!=='egg_membrane')return;
+    var em=pr.mat.emissive;
+    if(_eggBoth&&!em[0]&&!em[1]&&!em[2]){
+      instancedPrimDraw(pr,_eggCombined.length,
+        _eggFill(_eggCombined,pr),
+        {spec:0.4,cat:'bodies',emissive:[0,0,0]});
+      return;}
+    [dormant,hatched].forEach(function(list,li){
+      if(!list.length)return;
+      var glowBase=li===0?0.55:0.85,meanEf=_eggMeanEf[li];
+      instancedPrimDraw(pr,list.length,_eggFill(list,pr),
+        {spec:0.4,cat:'bodies',
+         emissive:[em[0]*glowBase*meanEf,em[1]*glowBase*meanEf,
+           em[2]*glowBase*meanEf]});
+    });
   });
 }
 function drawHatchlings(){
   eggs.forEach(function(e){
     var h=e.hatch,model=hatchPool[e.i];
     if(!h||!model)return;
-    /* fog-fade 110-150m like their egg shells and cull invisible:
+    /* fog-fade 62-88m like their egg shells and cull invisible (engaged exempt below):
        hatchlings had NO fade - they switched on whole at the
        arena gate (cam z<112) and skinned every frame even
        100m away behind walls. Frustum cull before skinning. */
     var _hd2=camEye?Math.hypot(h.x-camEye[0],h.z-camEye[2]):0;
-    var _hf2=_hd2<=92?1:Math.max(0,1-(_hd2-92)/40);
+    /* engaged hatchlings are NEVER fade-culled (guardrail);
+       unengaged corpses/idle fade 62-88m like their shells */
+    var _hf2=(h.hp>0&&h.aggroH)?1:
+      _hd2<=62?1:Math.max(0,1-(_hd2-62)/26);
     if(_hf2<=0)return;
     if(!portalVisible(h.x,h.z,1.7))return;
     if(frustumPlanes&&!sphereVisible(h.x,1.0,h.z,2.1))return;
@@ -14148,7 +14240,7 @@ function drawEggFx(){
        !(e.hatch&&e.hatch.hp>0))return;
     var glow=eggGlow(e);
     var _hd=camEye?Math.hypot(e.x-camEye[0],e.z-camEye[2]):0;
-    var _hf=_hd<=92?1:Math.max(0,1-(_hd-92)/40);
+    var _hf=_hd<=62?1:Math.max(0,1-(_hd-62)/26); /* egg glow rides the shell fade */
     if(_hf>0)drawHalo(e.x,1.15*e.s,e.z,2.6+glow*0.9,[1,0.48,0.13],
       (0.05+glow*0.045)*_hf);
     var h=e.hatch;
@@ -14609,24 +14701,22 @@ function drawBones(){
   _boneKindList.forEach(function(k){_boneBuckets[k].length=0;});
   /* ONE scan bucketing by kind (was Object.keys + a full piece
      scan per kind + fresh arrays every frame). Pieces fog-fade
-     110-150m from the camera like the hub statics and cull
-     invisible: the old hard gates (arena bones off at cam z>=90,
-     130m player cap, no fade at all) switched whole piles on at
-     a line and submitted arena bones full-bright from the hub. */
+     54-82m from the camera (below) and cull invisible. */
   for(var i=0;i<bonePieces.length;i++){
     var p=bonePieces[i];
     if(p.dead)continue;
     var _bd=camEye?Math.hypot(p.x-camEye[0],p.z-camEye[2]):0;
-    /* small props fade 76-112m (was 52-78m: piles visibly melted
-       in across the arena/corridor where real fog is ~15%).
-       Instanced one draw per kind; portal+frustum cull the
-       occluded piles, so the longer range costs instances only
-       where a sightline actually reaches. */
-    if(_bd>=112)continue;
+    /* small props fade 54-82m: past every in-zone sightline
+       (far arena piles ~50m from the mouth, corridor piles
+       full-bright from either end), so from the hub only the
+       near corridor litter submits and arena piles melt into
+       the arch haze. Instanced one draw per kind;
+       portal+frustum cull the occluded piles. */
+    if(_bd>=82)continue;
     if(!portalVisible(p.x,p.z,0.85*p.s+0.3))continue;
     if(frustumPlanes&&!sphereVisible(p.x,p.y,p.z,1.35*p.s+0.5))
       continue; /* behind-camera piles cost zero draws */
-    p._fade=_bd<=76?1:1-(_bd-76)/36;
+    p._fade=_bd<=54?1:1-(_bd-54)/28;
     _boneBuckets[p.kind].push(p);
     boneDrawn++;}
   _boneKindList.forEach(function(kind){
@@ -14699,7 +14789,7 @@ var _boneAlive=null;
 function drawBoneShadows(){
   /* single pass over pieces (was piles x pieces every frame);
      pooled alive flags, no per-frame object. Shadows shrink out
-     84-110m like crowd blob shadows instead of cutting at a line
+     60-84m like crowd blob shadows instead of cutting at a line
      while their bones fog-fade beside them. */
   if(!_boneAlive||_boneAlive.length<bonePiles.length)
     _boneAlive=new Uint8Array(Math.max(64,bonePiles.length));
@@ -14710,9 +14800,9 @@ function drawBoneShadows(){
   bonePiles.forEach(function(pl,pi){
     if(!_boneAlive[pi])return;
     var _sd=camEye?Math.hypot(pl.x-camEye[0],pl.z-camEye[2]):0;
-    if(_sd>=110)return;
+    if(_sd>=84)return;
     if(frustumPlanes&&!sphereVisible(pl.x,0.5,pl.z,pl.r+1))return;
-    var _sk=_sd<=84?1:Math.max(0,(110-_sd)/26);
+    var _sk=_sd<=60?1:Math.max(0,(84-_sd)/24);
     if(_sk>0.02)queueShadow(pl.x,groundHeight(pl.x,pl.z)+0.045,
       pl.z,pl.r*1.08*_sk);
   });
@@ -15483,6 +15573,11 @@ function ritualHelper(){
   var rezNeeded=(typeof rezTarget==='function'&&rezTarget());
   var tankLow=playerHP>0&&playerHP/playerMaxHp<0.65;
   var priestBody=firstBodyOfClass('priest');
+  /* in-fight the nun clicks the table so the Priest stays free to
+     heal/rez: a Priest-helper channel kept breaking mid-fight when
+     the tank dropped, and the Doomguard never summoned (2026-12-20).
+     Pre-pull she still helps, as before. */
+  if(aggro&&!nun.hidden&&nun.hp>0)return nun;
   if(priestBody&&!rezNeeded&&!tankLow)return priestBody;
   if(!nun.hidden&&nun.hp>0)return nun;
   return null;
@@ -15515,7 +15610,10 @@ function startRitual(){
     while(da>Math.PI)da-=Math.PI*2;
     while(da<-Math.PI)da+=Math.PI*2;
     ang+=Math.max(-0.38,Math.min(0.38,da*0.5)); /* off the breath line */
-    var rr=Math.max(dl,15);
+    /* in-fight the dragon is chasing the tank: set the table
+       farther out (17m) so gather+channel finish before he can
+       close into claw range and banish it (2026-12-20 loop) */
+    var rr=Math.max(dl,aggro?17:15);
     tx=dragonPos.x+Math.sin(ang)*rr;
     tz=dragonPos.z+Math.cos(ang)*rr;
   }
@@ -15564,10 +15662,10 @@ function ritualParticipant(c,dt){
      typeof rangedKeepDistance==='function'){
     var cdD=Math.hypot(c.x-dragonPos.x,c.z-dragonPos.z);
     var spotD=Math.hypot(spot.x-dragonPos.x,spot.z-dragonPos.z);
-    if(cdD<8.5||(cdD<12.5&&spotD<12.5)){
+    if(cdD<8.5||(cdD<12.5&&spotD<10.2)){
       rangedKeepDistance(c,dt);return true;
     }
-    if(ritual.phase==='gather'&&spotD<12.5){
+    if(ritual.phase==='gather'&&spotD<10.2){
       c.moving=false;faceTarget(c,ritual.x,ritual.z,dt);
       c.animSpell='Ritual of Doom';return true; /* wait for reform */
     }
@@ -15592,13 +15690,23 @@ function updateRitual(dt){
     cancelRitual('Ritual of Doom broken — squad follows the tank through the choke');
     return;
   }
-  if(ritual.helper.cls==='priest'&&typeof rezTarget==='function'&&rezTarget()){
-    cancelRitual('Ritual of Doom released the Priest — she resurrects first');
-    return;
-  }
-  if(ritual.helper.cls==='priest'&&playerHP>0&&
-     playerHP/playerMaxHp<0.5){
-    cancelRitual('Ritual of Doom released the Priest — tank is low, she heals first',3);
+  if(ritual.helper.cls==='priest'&&
+     ((typeof rezTarget==='function'&&rezTarget())||
+      (playerHP>0&&playerHP/playerMaxHp<0.5))){
+    /* release the Priest to rez/heal WITHOUT killing the ritual:
+       the nun takes her place at the table (re-gather, channel
+       restarts) - cancelling here looped mid-fight summons away */
+    if(!nun.hidden&&nun.hp>0){
+      ritual.helper=nun;ritual.phase='gather';ritual.gatherT=0;
+      ritual.t=0;ritual.clickedHelper=false;
+      nun.casting=null;nun.channel=null;
+      nun.animSpell='Ritual of Doom';
+      window.__raid.proofSummary=
+        'Ritual of Doom released the Priest — nun pet takes her place at the table';
+      return;
+    }
+    cancelRitual('Ritual of Doom released the Priest — she '+
+      (rezTarget()?'resurrects':'heals')+' first',3);
     return;
   }
   if(warlock.hidden||ritual.helper.hidden||warlock.cls!=='warlock'){
@@ -15613,18 +15721,23 @@ function updateRitual(dt){
   ritual.age+=dt;
   if(ritual.phase==='gather'){
     ritual.gatherT+=dt;
+    /* banish only on REAL danger (inside claw range 9.2 + margin),
+       not at the 12.5m ranged floor: the dragon merely closing to
+       10-12.5m banished every mid-fight gather before it could
+       complete (2026-12-20), so the Doomguard never summoned
+       in-fight. Quick 1.5s reform; Warlock DPSes between attempts. */
     if(dragonHP>0&&aggro&&
-       Math.hypot(ritual.x-dragonPos.x,ritual.z-dragonPos.z)<12.5){
-      cancelRitual('Ritual table banished — dragon closed in, reforming at safe range',aggro?9:2.5);
+       Math.hypot(ritual.x-dragonPos.x,ritual.z-dragonPos.z)<10.2){
+      cancelRitual('Ritual table banished — dragon closed in, reforming at safe range',aggro?1.5:2.5);
       return;
     }
     if(ritual.gatherT>14){
-      cancelRitual('Ritual table banished — gather timed out, reforming',aggro?9:3);
+      cancelRitual('Ritual table banished — gather timed out, reforming',aggro?1.5:3);
       return;
     }
   }
   if(ritual.age>22){
-    cancelRitual('Ritual table banished — ritual timed out, reforming',aggro?9:3);
+    cancelRitual('Ritual table banished — ritual timed out, reforming',aggro?1.5:3);
     return;
   }
   if(warlock.hp<=0||ritual.helper.hp<=0){
@@ -16364,6 +16477,8 @@ function defaultSquadState(){
        touched and pillars block AoE from the first pull. */
     learn:{fights:0,swipeHits:0,tailHits:0,breathHits:0,eggHits:0,
       meleeFlank:1.15,rangedAngle:1.45,rangedBonus:0,eggPad:0}};}
+var _noLocalSave=false;
+try{_noLocalSave=localStorage.getItem('dragonRaidSquadV1')===null&&localStorage.getItem('dragonRaidSquadV1Backup')===null;}catch(e){}
 var squadState=defaultSquadState();
 try{
   var savedSquad=null;
@@ -17338,7 +17453,7 @@ function modelForDisplay(c){
          read at spawn: finer cluster than other NPCs on every
          tier (Low 0.095 read as a coloured blob, not a vendor) */
       c.isVendor?(effectiveTier()==='low'?0.06:0.045):
-      effectiveTier()==='low'?0.076:Math.min(0.065,crowdCell*0.68),
+      effectiveTier()==='low'?0.09:Math.min(0.065,crowdCell*0.68), /* hub culling: non-vendor NPC cluster coarser on Low; food/potion keepers keep 0.06 */
       {hair:HAIR_COLORS[c.hair||0].tint,skin:FACES[c.face||0].tint,
        cloth:c.clothTint||[1,1,1],plain:!c.clothTint,
        hairStyle:c.hairStyle||0});
@@ -17399,14 +17514,14 @@ function nearestPieceStand(){
 function inVendorArea(){ /* at the dais gear stands or the potion counter */
   return (playerPos.z>119.5&&playerPos.x<-2.2)||
     Math.hypot(playerPos.x-POTION_POS.x,playerPos.z-POTION_POS.z)<6.5;}
-/* Buy ONE piece (or upgrade that one piece one rarity) for a
+/* Buy ONE white Common piece for a
    raider, equipped immediately. This is the whole gear loop:
    farm the dragon, take gold coins to a stand, buy a piece. */
 function buyPieceFor(ch,isYou,slotId,goldOnly){
   var sl=slotById(slotId);if(!sl)return null;
   ch.pieces=sanitizePieces(ch.pieces);
   var next=ch.pieces[slotId]+1;
-  if(next>4)return null;
+  if(next>0)return null; /* already owns the white Common piece - no higher tier exists */
   var paidCoins=0;
   if(!goldOnly&&squadState.dragonCoins>=PIECE_COIN_COSTS[next]){
     paidCoins=PIECE_COIN_COSTS[next];
@@ -17429,7 +17544,7 @@ function buyPieceFor(ch,isYou,slotId,goldOnly){
 /* NPC SELF-UPGRADE (owner): the 4 NPCs upgrade themselves
    according to the player's picks. Every piece the Paladin
    buys, each NPC immediately buys the same slot up to the same
-   rarity with their OWN gold (never the shared dragon coins).
+   white Common piece with their OWN gold (never the shared dragon coins).
    Broke NPCs stay pending and catch up the moment their purse
    covers it - checked on gold awards and at the vendors. */
 function npcMirrorUpgrades(announce){
@@ -17442,7 +17557,7 @@ function npcMirrorUpgrades(announce){
           pending.push(ch.name+' '+sl.label);break;}
         var got=buyPieceFor(ch,false,sl.id,true);
         if(!got)break;
-        bought.push(ch.name+' upgraded their own '+
+        bought.push(ch.name+' bought their own '+
           RARITIES[got.next].label+' '+sl.label+
           ' ('+got.cost+'g, following your pick)');}});});
   window.__raid.npcUpgrades={bought:bought,pending:pending,
@@ -17848,7 +17963,8 @@ function talkRoyals(who){
     unlockAchievement('first-turn-in','First Turn-In — quest complete');
     if(squadState.you.gold>=500)
       unlockAchievement('rich','Rich — 500 gold coins carried');
-    launchFirework(true);launchFirework(true);
+    /* owner law: turn-in fires fireworks x5 (was 2) */
+    for(var _fw=0;_fw<5;_fw++)launchFirework(true);
     reviveDragon();resetBones();
     if(doomguard&&doomguard.hostile){/* demon stays your problem */}
   }
@@ -17869,10 +17985,10 @@ function turnInSecretQuest(mySlot){
     if(squadState.secretDoneBy.indexOf(id)>=0)return;
     squadState.secretDoneBy.push(id);
     var cur=ch.pieces[slotId];
-    if(cur<4){ch.pieces[slotId]=cur+1;
+    if(cur<0){ch.pieces[slotId]=cur+1;
       rewarded.push(ch.name+': '+RARITIES[cur+1].label+' '+
         slotById(slotId).label);}
-    else{var coins=PIECE_COIN_COSTS[4];
+    else{var coins=PIECE_COIN_COSTS[0];
       squadState.dragonCoins=Math.round(
         (squadState.dragonCoins+coins)*4)/4;
       rewarded.push(ch.name+': '+coins+' dragon coins (maxed)');}
@@ -18256,7 +18372,9 @@ function updatePartyUI(){
   if(el)el.style.display=partyUIVisible?'block':'none';
   if(tog)tog.style.display=partyUIVisible?'none':'block';
   if(met)met.style.display=metersVisible?'block':'none';
-  if(frameNo%8!==0)return;
+  /* first populate immediately: frame-count gating left empty
+     party/meter shells up for ~24 frames after load */
+  if(frameNo%8!==0&&updatePartyUI._sig)return;
   if(el&&partyUIVisible){
     var rows=[{id:'you',name:squadState.you.name+' (you)',
       role:'Tank',hp:playerHP,
@@ -18881,7 +18999,7 @@ function portalVisible(x,z,r){
     if((cz-pz)*(z-pz)>=0)continue; /* segment never crosses it */
     var t=(pz-cz)/(z-cz);
     var xc=camEye[0]+(x-camEye[0])*t;
-    if(Math.abs(xc)>=5.4+(r||0)*t)return false;} /* conservative: never cull a visible body at the arch edge */
+    if(Math.abs(xc)>=(pz===74?4.9:5.4)+(r||0)*t)return false;} /* arch opening x+-4.55 + pad; mouth wider */
   return true;}
 /* EXACT AABB PORTAL TEST (optimize): the centre+half-width pad
    passed whole 16-28m cells whose every sightline was behind
@@ -18905,13 +19023,17 @@ function portalVisibleBox(mn,mx){
        (playerPos.z-pz)*(mx[2]-pz)>0)continue;
     if((cz-pz)*(mn[2]-pz)>=0&&(cz-pz)*(mx[2]-pz)>=0)continue;
     if(mn[2]<pz&&mx[2]>pz)continue; /* box spans the plane */
-    var lo=1e9,hi=-1e9;
-    for(var a=0;a<2;a++)for(var b=0;b<2;b++){
-      var x=a?mx[0]:mn[0],z=b?mx[2]:mn[2];
+    var lo=1e9,hi=-1e9,ylo=1e9,yhi=-1e9;
+    for(var a=0;a<2;a++)for(var b=0;b<2;b++)for(var c2=0;c2<2;c2++){
+      var x=a?mx[0]:mn[0],z=b?mx[2]:mn[2],y=c2?mx[1]:mn[1];
       if((cz-pz)*(z-pz)>=0)continue;
       var t=(pz-cz)/(z-cz),xc=cx+(x-cx)*t;
-      if(xc<lo)lo=xc;if(xc>hi)hi=xc;}
-    if(lo>5.4||hi<-5.4)return false;} /* conservative: submit, never pop */
+      var yc=camEye[1]+(y-camEye[1])*t;
+      if(xc<lo)lo=xc;if(xc>hi)hi=xc;
+      if(yc<ylo)ylo=yc;if(yc>yhi)yhi=yc;}
+    var _hw=pz===74?4.9:5.4; /* arch x+-4.55 + pad; arena mouth wider */
+    if(lo>_hw||hi<-_hw)return false;
+    if(ylo>9.2||yhi<-0.6)return false;} /* opening top ~8.6m ceiling + pad: tall cells whose every sightline crosses above the arch lintel are behind solid rock */
   return true;}
 function drawCrowdInstanced(items,cheer){
   /* same fakes, same shadow points, same shared-pose skinning as
@@ -19247,15 +19369,8 @@ function drawTownPeople(){
         Math.abs(Math.sin(pos.walkPhase*Math.PI*2))*0.05:0;
       var _tx=pos.x+_fx*0.62,_tz=pos.z+_fz*0.62;
       var _ty=groundHeight(pos.x,pos.z)+1.30+_bob;
-      draw(disc,mModelFull(_tx,_ty,_tz,_npcYaw,0.05,0,
-        0.42,0.42,0.42),
-        {constCol:[0.72,0.75,0.80],spec:0.65,
-         emissive:[0.03,0.03,0.035]});
-      var _px=Math.cos(_npcYaw),_pz=-Math.sin(_npcYaw);
-      [[-0.24,0.10],[0.02,-0.16],[0.26,0.12]].forEach(
-        function(off){
-          drawBeerMug(_tx+_px*off[0]+_fx*off[1],_ty+0.02,
-            _tz+_pz*off[0]+_fz*off[1],_npcYaw,0,0.92);});}});
+      draw(beerTrayMesh(),mModelFull(_tx,_ty,_tz,_npcYaw,0,0,
+        1,1,1),_beerTrayOpts); /* tray+mugs one draw, bobs as a unit */}});
   if(!window.__raid.townPeople)
     window.__raid.townPeople=TOWN_NPCS.map(function(n){return n.name;});
   window.__raid.townPeopleWalking=true;}
@@ -19332,7 +19447,7 @@ function updatePhysicalSquad(dt){
       var next=ch.pieces[near.slot.id]+1;
       window.__raid.pieceStand={slot:near.slot.id,
         forName:ch.name,next:next,
-        cost:next<=4?PIECE_COSTS[next]:null,gold:ch.gold};
+        cost:next<=0?PIECE_COSTS[next]:null,gold:ch.gold};
     }
   }
   if(typeof menuState!=='undefined'&&menuState)return;
@@ -19387,8 +19502,9 @@ function shopBuy(kind,viaTap,slotId){
     refuse('Gear: up on the dais with the King & Queen.');
     return false;}
   var next=ch.pieces[sl.id]+1;
-  if(next>4){
-    refuse(ch.name+' already wears Legendary '+sl.label+'.');
+  if(next>0){
+    refuse(ch.name+' already wears the white Common '+sl.label+
+      ' — the only tier this dragon pays for.');
     return false;}
   if(ch.gold<PIECE_COSTS[next]&&
      squadState.dragonCoins<PIECE_COIN_COSTS[next]){
@@ -19571,7 +19687,7 @@ function displayAllCharacters(){return false;}
 function resetGroup(){return false;}
 function gearRowsHtml(ch){
   return GEAR_SLOTS.map(function(sl){
-    var r=ch.pieces[sl.id];
+    var r=Math.min(0,ch.pieces[sl.id]); /* legacy tiers read Common */
     return '<div class="gearRow"><span class="slot">'+sl.label+
       '</span><span style="color:'+(r>=0?RARITIES[r].css:'#8a8064')+
       '">'+(r>=0?RARITIES[r].label+' · '+RARITIES[r].glowName+' glow'
@@ -19718,18 +19834,18 @@ function renderMenu(){
         '<div class="mStats" style="margin-top:9px">'+
         '<div class="mStat">'+escHtml(bch.name)+' gold<b>'+bch.gold+
         '</b></div><div class="mStat">Next '+sl.label+'<b>'+
-        (next>4?'Legendary — maxed':RARITIES[next].label+' · '+
+        (next>0?'Common — maxed':RARITIES[next].label+' · '+
           PIECE_COSTS[next]+'g')+'</b></div></div>'+
         '<div class="mBtns one">'+
         '<button type="button" class="mBtn primary" data-act="buy-piece"'+
-        (nearStand&&next<=4&&(bch.gold>=PIECE_COSTS[next]||
+        (nearStand&&next<=0&&(bch.gold>=PIECE_COSTS[next]||
           squadState.dragonCoins>=PIECE_COIN_COSTS[next])?'':' disabled')+
-        '>'+(next>4?'Legendary '+sl.label+' — Maxed':
+        '>'+(next>0?'Common '+sl.label+' — Maxed':
           'Buy '+RARITIES[next].label+' '+sl.label+' for '+
           escHtml(bch.name))+
-        (next<=4?'<span class="cost">'+PIECE_COIN_COSTS[next]+
+        (next<=0?'<span class="cost">'+PIECE_COIN_COSTS[next]+
           ' coins / '+PIECE_COSTS[next]+'g</span>':'')+
-        '<small>'+(next>4?'Walk to another stand':
+        '<small>'+(next>0?'Walk to another stand':
           RARITIES[next].glowName+' glow - your squad upgrades their own to match')+
         '</small></button></div>'+
         (next>0?'<div class="mBtns one">'+
@@ -19990,6 +20106,14 @@ updateGroupButton();
 
 
 applySquadBodies(true);
+/* Fresh guest gets the default local save written at load. Only when
+   neither save key existed and nobody is signed in, so an existing
+   save (old-version migration, testGearPrev auto-restore, pending
+   crowdCoinsPending coin shower) is never rewritten at load, and a
+   signed-in browser with cleared local storage still reconciles from
+   cloud first (a fresh default savedAt must never outrank a small
+   cloud save in reconcileCloudSaveInner). */
+if(_noLocalSave&&!(typeof cloudSignedIn==='function'&&cloudSignedIn()))saveSquad();
 
 var inspirationT=0;   /* friendly melee +25% */
 var intimidationT=0;  /* enemy defenses reduced: +20% damage taken */
@@ -20489,7 +20613,15 @@ function priestRezDuty(dt,busy){
      standing in the blast eating interrupts until she dies -
      arcEscape cancels the cast (mana refunded), she repositions
      and re-casts from outside the cone. */
-  if(arcEscape(c,dt))return true;
+  /* a STARTED Resurrect is not self-interrupted by the breath
+     telegraph alone (2026-12-20: arc-escape dropped the 4.5s cast
+     every breath cycle, rez never landed). Claw/tail range still
+     escapes, and a real hit >=8 still breaks the cast in
+     damageSquad - interruptible, not uninterruptible. */
+  var _rezCasting=c.casting&&c.casting.spell==='Resurrect';
+  if((!_rezCasting||(dragonHP>0&&
+     Math.hypot(c.x-dragonPos.x,c.z-dragonPos.z)<10.5))&&
+     arcEscape(c,dt))return true;
   if(c.casting&&c.casting.spell==='Resurrect'){
     var prog=c.casting.t/c.casting.dur;
     if(dragonHP>0&&aggro&&prog<0.72&&
@@ -20544,17 +20676,38 @@ function priestRezDuty(dt,busy){
   var dist=Math.hypot(c.x-a.x,c.z-a.z);
   var los=!!losBlock(c.x,c.z,a.x,a.z);
   var dragonD=dragonHP>0?Math.hypot(c.x-dragonPos.x,c.z-dragonPos.z):99;
-  if(los||dist>23||dragonD<11){
-    /* cast spot: 15m from the corpse, on the far side from the
-       dragon when she can - ranged, LOS-clear, out of claw range */
-    var ang=Math.atan2(c.x-a.x,c.z-a.z);
-    if(dragonHP>0&&aggro)
-      ang=Math.atan2(a.x-dragonPos.x,a.z-dragonPos.z)+
-        (a.x>=dragonPos.x?1.45:-1.45); /* cast from outside the blast cone */
-    var sx=a.x+Math.sin(ang)*15,sz=a.z+Math.cos(ang)*15;
-    var sc2=clampToArena(sx,sz,20.5);sx=sc2.x;sz=sc2.z;
+  /* also reposition BEFORE casting if she stands inside the wide
+     blast cone off the dragon->anchor axis, even between breaths:
+     starting there guarantees a breath interrupt mid-cast */
+  var _inBlastLine=false;
+  if(dragonHP>0&&aggro&&dragonD>0.1){
+    var _anchB=combatAnchor();
+    var _adx=_anchB.x-dragonPos.x,_adz=_anchB.z-dragonPos.z;
+    var _adl=Math.hypot(_adx,_adz)||1;
+    _inBlastLine=((c.x-dragonPos.x)/dragonD)*(_adx/_adl)+
+      ((c.z-dragonPos.z)/dragonD)*(_adz/_adl)>0.30;}
+  if(los||dist>23||dragonD<12.5||inBreathCone(c)||_inBlastLine){
+    /* cast spot: her normal ranged spot - 15.5m from the dragon at
+       learnRangedAngle off the dragon->anchor (off-tank) axis, so
+       breath aimed at the off-tank cannot reach her mid-cast, with
+       LOS to the corpse (2026-12-20: the old corpse-relative spot
+       sat in the breath cone, arc-escape looped the cast forever) */
+    var sx,sz;
+    if(dragonHP>0&&aggro){
+      var anchZ=combatAnchor();
+      var angZ=Math.atan2(anchZ.x-dragonPos.x,anchZ.z-dragonPos.z)-
+        learnRangedAngle();
+      var _spZ=safeRangedSpot(dragonPos.x,dragonPos.z,angZ,
+        15.5+learnRangedBonus(),a.x,a.z);
+      sx=_spZ[0];sz=_spZ[1];
+    }else{
+      var ang=Math.atan2(c.x-a.x,c.z-a.z);
+      sx=a.x+Math.sin(ang)*15;sz=a.z+Math.cos(ang)*15;
+      var sc2=clampToArena(sx,sz,20.5);sx=sc2.x;sz=sc2.z;
+    }
     if(Math.hypot(c.x-sx,c.z-sz)>1.0&&
-       (los||dist>23||Math.hypot(sx-dragonPos.x,sz-dragonPos.z)>dragonD)){
+       (los||dist>23||dragonD<12.5||inBreathCone(c)||_inBlastLine||
+        Math.hypot(sx-dragonPos.x,sz-dragonPos.z)>dragonD)){
       if((c.z<22&&sz>26)||(c.z>26&&sz<22))moveSquad(c,0,24.5,6.2,dt);
       else moveSquad(c,sx,sz,6.2,dt);
       c.animSpell='Moving to Resurrect';
@@ -21774,7 +21927,7 @@ function drawSquadMember(c,model,hoverY){
       var pieceR=isCrystal?pieces.weapon:pieces.chest;
       if(pieceR<0||!gearKey)return;
       var pset2=gearSet(gearKey,pieceR);
-      var pgi=(0.80+pieceR*0.30)*gpulse*(1-df);
+      var pgi=2.0*gpulse*(1-df); /* white glow at the former Legendary strength */
       bo.plain=false;bo.spec=0.55;
       bo.tint[0]=td0*pset2.tint[0]*grey;
       bo.tint[1]=td1*pset2.tint[1]*grey;
@@ -21790,7 +21943,7 @@ function drawSquadMember(c,model,hoverY){
     if(gset){
       var body=pc.plainExempt;
       var strategic=pc.strategic;
-      var gi=(0.80+gtier*0.30)*gpulse*(1-df);
+      var gi=2.0*gpulse*(1-df); /* white glow at the former Legendary strength */
       bo.plain=false;bo.spec=body?0.05:0.55;
       bo.tint[0]=td0*(body?1:gset.tint[0])*grey;
       bo.tint[1]=td1*(body?1:gset.tint[1])*grey;
@@ -21844,11 +21997,11 @@ function drawSquad(){
   if(!campPet.hidden&&nunModel)drawSquadMember(campPet,nunModel,
     0.30+Math.sin(time*3.1)*0.07+(campPet._hop||0));
 }
-/* STRATEGIC PIECE GLOW: rarity-color halo points riding the rig,
+/* STRATEGIC PIECE GLOW: white halo points riding the rig,
    one slot at a time - helm eyes, chest center, leg chains
    (thighs), boot chains (shins), blade/staff hand, Paladin
    shield center. Only pieces actually bought glow, each in its
-   own rarity color. Cloth never glows. Dead raiders go dark. */
+   white Common glow. Cloth never glows. Dead raiders go dark. */
 var _gearPt={x:0,y:0,z:0};
 var _GEAR_BONES_PAL={head:['mixamorig:Head'],chest:['mixamorig:Spine2'],
   legL:['mixamorig:LeftUpLeg'],legR:['mixamorig:RightUpLeg'],
@@ -21878,12 +22031,12 @@ function gearBonePoint(model,matrix,boneNames,yaw,front,side,yOff){
 }
 var _gearGlowCtx={model:null,matrix:null,yaw:0,pieces:null,bones:null};
 function _gearPtAt(slot,bone,front,side,yOff,size,alpha){
-  var g=_gearGlowCtx,r=g.pieces[slot];if(r<0||r>4)return;
+  var g=_gearGlowCtx,r=g.pieces[slot];if(r<0)return;r=0;
   var q=gearBonePoint(g.model,g.matrix,g.bones[bone],g.yaw,
     front,side,yOff);
   if(!q)return;
-  var sizeK=0.90+r*0.14;
-  var alphaK=(0.62+r*0.13)*(0.85+0.25*Math.sin(time*5.2));
+  var sizeK=1.46; /* former Legendary halo size, white */
+  var alphaK=1.14*(0.85+0.25*Math.sin(time*5.2));
   drawHalo(q.x,q.y,q.z,size*sizeK,RARITIES[r].glow,alpha*alphaK);}
 function drawGearGlowFor(key,model,matrix,yaw,piecesOverride){
   if(!model||!key)return;
@@ -24250,7 +24403,7 @@ function damagePlayer(amount,src){
      max HP no-gear; shield DOWN (missed block, no roll) = -75%
      max HP and launched/knocked down - NOT an instant kill. The
      immediate AoE blast on the knocked-down tank is the kill.
-     Bought armor pieces mitigate below the cap, so full legendary
+     Bought armor pieces mitigate below the cap, so the full white Common set
      swipe+blast leaves ~50%. */
   if(src==='dragon bite')
     amount=Math.min(amount,playerMaxHp*(result.activeBlocked?0.60:0.75));
@@ -24775,9 +24928,17 @@ function updateJump(dt){
     if(typeof impactSound==='function')
       impactSound(playerPos.x,0.3,playerPos.z,false);}}
 function doShieldBash(){
-  if(playerHP<=0||animLockT>0||healCastT>0){failSound();return;}
+  if(playerHP<=0){failSound();return;}
   if(bashCd>0){failSound();
     feedback('Shield Bash — '+Math.ceil(bashCd)+'s');return;}
+  if(healCastT>0||palRezCastT>0){
+    refuse('Shield Bash — finish the cast first');return;}
+  if(rollT>0){refuse('Shield Bash — rolling');return;}
+  /* BASH PRIORITY (same law as Taunt/Consecrate/Heal): the press
+     overrides the passive auto-strike swing — gated on animLockT
+     it silently never fired in melee, exactly where the breath
+     interrupt matters. Cancel the swing, bash NOW. */
+  strikeT=0;impactAt=-1;
   bashCd=6;bashT=0.6;animLockT=0.6;
   var fx=Math.sin(playerYaw),fz=Math.cos(playerYaw);
   var ix=playerPos.x+fx*1.9,iz=playerPos.z+fz*1.9;
@@ -27282,7 +27443,8 @@ window.addEventListener('pointerdown',function(e){
   if(e.pointerType==='mouse')mouseButtons=e.buttons;
   if(bothButtonsWalk())bothWalkUsed=true;});
 window.addEventListener('pointerup',function(e){
-  if(e.pointerType==='mouse')mouseButtons=e.buttons;});
+  if(e.pointerType==='mouse')mouseButtons=e.buttons;
+  if(e.button===1)keys.MouseMiddle=false;});
 window.addEventListener('pointermove',function(e){
   if(e.pointerType==='mouse'&&dragging)mouseButtons=e.buttons;
   if(bothButtonsWalk())bothWalkUsed=true;});
@@ -27304,7 +27466,12 @@ canvas.addEventListener('pointerdown',function(e){
     Object.keys(binds).forEach(function(k){
       if(binds[k]==='MouseMiddle')_mb=k;});
     if(_mb){gestured=true;audio();
-      if(_mb==='holyStrike')doHolyStrike();
+      /* every rebindable action fires from the middle button too:
+         hold actions (block/move) ride keys.MouseMiddle until the
+         button releases, exactly like a held key */
+      if(_mb==='block'||_mb==='forward'||_mb==='back'||
+         _mb==='left'||_mb==='right')keys.MouseMiddle=true;
+      else if(_mb==='holyStrike')doHolyStrike();
       else if(_mb==='taunt')doTaunt();
       else if(_mb==='consecrate')doConsecration();
       else if(_mb==='heal')doPaladinHeal();
@@ -27317,6 +27484,16 @@ canvas.addEventListener('pointerdown',function(e){
       else if(_mb==='pet')togglePet();
       else if(_mb==='bag')doBag();
       else if(_mb==='autoWalk')toggleAutoWalk();
+      else if(_mb==='healPotion')drinkHealPotionPlayer();
+      else if(_mb==='manaPotion')drinkManaPotionPlayer();
+      else if(_mb==='run')drinkQuicknessPlayer();
+      else if(_mb==='party'){partyUIVisible=!partyUIVisible;
+        if(typeof menuClickSound==='function')menuClickSound();}
+      else if(_mb==='meters'){metersVisible=!metersVisible;
+        if(typeof menuClickSound==='function')menuClickSound();}
+      else if(_mb==='bet')placeBet();
+      else if(_mb==='zoomIn')zoomCam(-1);
+      else if(_mb==='zoomOut')zoomCam(1);
       return;}
   }
   gestured=true;audio();
@@ -27429,6 +27606,7 @@ window.addEventListener('pointerup',function(e){
 });
 window.addEventListener('pointercancel',function(e){
   if(e.pointerType==='mouse')mouseButtons=e.buttons||0;
+  if(e.button===1)keys.MouseMiddle=false;
   if(e.pointerId===dragPointerId)endCamDrag();});
 /* Called every frame with real dt. Retries the lock on a timer
    while held, and runs edge-turn: the no-border guarantee when
@@ -27510,6 +27688,26 @@ document.addEventListener('wheel',function(e){
   else if(code===binds.target)cycleTarget();
   else if(code===binds.roll)doRoll();
   else if(code===binds.jump)doJump();
+  /* every other rebindable action fires from the wheel too;
+     hold actions (block/move) hold briefly per tick and
+     repeated ticks extend the hold */
+  else if(code===binds.healPotion)drinkHealPotionPlayer();
+  else if(code===binds.manaPotion)drinkManaPotionPlayer();
+  else if(code===binds.bag)doBag();
+  else if(code===binds.autoWalk)toggleAutoWalk();
+  else if(code===binds.fireworks)useFireworks();
+  else if(code===binds.pet)togglePet();
+  else if(code===binds.run)drinkQuicknessPlayer();
+  else if(code===binds.party){partyUIVisible=!partyUIVisible;
+    if(typeof menuClickSound==='function')menuClickSound();}
+  else if(code===binds.meters){metersVisible=!metersVisible;
+    if(typeof menuClickSound==='function')menuClickSound();}
+  else if(code===binds.bet)placeBet();
+  else if(code===binds.block||code===binds.forward||
+      code===binds.back||code===binds.left||code===binds.right){
+    keys[code]=true;
+    clearTimeout(window._wheelHoldT);
+    window._wheelHoldT=setTimeout(function(){keys[code]=false;},700);}
 },{passive:false});
 var stick=document.getElementById('stick'),nub=document.getElementById('nub');
 stick.addEventListener('pointerdown',function(e){
@@ -28084,9 +28282,28 @@ function staticFade(pr,o){
        cull the occluded remainder exactly, and finer static
        cells (below) make that culling bite. Nothing switches
        at a line and nothing melts inside a sightline. */
-    if(/^corr/.test(nm)){_f0=96;_f1=136;}
+    /* hub zone-culling pass (measured Low spawn 191d/140.6k,
+       hard cap 150d/100k): cave statics fade 52-82m (arena
+       shell full from the mouth, deep cave melts into the arch
+       haze from the hub), hub/gallery keep 110-150m.
+       REPAIR (black corridor void through the arch at spawn):
+       the corridor fade 44-68m culled/fogged tunnel geometry
+       that is IN the spawn sightline - the straight tunnel is
+       visible whole through the arch (eye z~120 to mouth z=20
+       is ~100m), so deep floor/walls truncated into a black
+       void in frame. Corridor now fades 78-106m: the whole
+       tunnel reads lit through the arch as before the pass,
+       far cells only haze at the mouth, and nothing in any
+       sightline (spawn, arch approach, either tunnel end,
+       arena mouth) melts or pops. The restored tris are paid
+       for by merged corridor small-class prims (6 draws for
+       the tunnel), 18m Low rock cells, and a coarser Low
+       corridor-rock cluster (see cell split/decimate).
+       Continuous in
+       camera distance: nothing switches at a line. */
+    if(/^corr/.test(nm)){_f0=78;_f1=106;} /* corridor: whole tunnel lit through the arch from spawn; haze only past the mouth */
     else if(/^(cave_|hoard_|lava|crystal_|flame|rune_)/.test(nm)){
-      _f0=92;_f1=132;}
+      _f0=52;_f1=82;}
     o._fadeRange=[_f0,_f1];}
   var f0=o._fadeRange[0],f1=o._fadeRange[1];
   if(d>f1)return false; /* far cells exit before the portal test (optimize: portal math ran for every static prim every frame, incl. fog-culled arena cells seen from the hub) */
@@ -28879,7 +29096,7 @@ function frame(ts){
         nearFade:true,detail:1.15,
         cullBack:false}); /* cave shell/floor planes stay double-sided */
       o.pulse=g.pulse?pulse:1;
-      if(staticFade(g,o))draw(g,ident,o);
+      if(staticFade(g,o)&&g.count)draw(g,ident,o); /* skip degenerate 0-index cave prim */
     });
     corrSegDrawn.length=0;corrTrisDrawn=0; /* pooled, no per-frame alloc */
     if(corridor){
@@ -28965,7 +29182,7 @@ function frame(ts){
       cave:true,corridorSegs:corrSegDrawn.slice(),
       gallery:!!gallery,
       crowd:true,town:false,hub:!!hubModel,
-      bridge:false,popIn:'per-zone continuous fog fades ALL past sightlines (bones 76-112m, eggs/hatchlings 92-132m, corridor 96-136m, cave 92-132m, dragon 104-144m, hub/gallery 110-150m), exact AABB portal occlusion + frustum culling over finer 12-20m static cells, load veil until models resident, governor never toggles crowd/detail or steps back up, constant far plane',
+      bridge:false,popIn:'per-zone continuous fog fades ALL past in-zone sightlines (bones 54-82m, eggs/hatchlings 62-88m engaged hatchlings exempt, corridor 78-106m (whole tunnel lit through the arch from spawn), cave 52-82m, dragon 96-132m, hub/gallery 110-150m), exact AABB portal occlusion incl. arch height + frustum culling over finer Low corridor cells, load veil until models resident, governor never toggles crowd/detail or steps back up, constant far plane',
       townPeople:true,dragon:true,eggs:true};
     window.__raid.hub={centre:'king room',platform:'REMOVED - middle of the room is empty flat carpet under the hanging monitor, walkable straight through; King/Queen seated CENTRE on the high dais, thrones flush sealed south wall, rooms behind throne deleted, pet vendor beside the Queen, dragon cannot reach them',
       characterSelect:false,monitorScreenUpTop:true,vendorCartScreens:false,
@@ -29045,7 +29262,7 @@ function frame(ts){
       var _dd=Math.hypot(dragonPos.x-camEye[0],
         dragonPos.z-camEye[2]);
       return _dd<=96?1:_dd>=132?0:1-(_dd-96)/36;})(); /* past the arch sightline; culled at spawn, full-bright before the mouth */
-    if(dragon&&_dfd>0&&portalVisible(dragonPos.x,dragonPos.z,7)){ /* invasion always draws; arena dragon fog-fades 104-144m and culls invisible - no cam-z gate to vanish at */
+    if(dragon&&_dfd>0&&portalVisible(dragonPos.x,dragonPos.z,7)){ /* invasion always draws; arena dragon fog-fades 96-132m and culls invisible - no cam-z gate to vanish at */
       var dsc=bossTier().scale;
       var dm=mModelFullInto(_dragM,dragonPos.x+dragonOff.x,
         DRAGON_Y+dragonOff.y,
@@ -29078,7 +29295,7 @@ function frame(ts){
         draw(pr,dm,dor);
       });
     }
-    drawEggs();drawHatchlings(); /* resident: both fog-fade 110-150m and cull invisible, no gate switch */
+    drawEggs();drawHatchlings(); /* resident: both fog-fade 62-88m and cull invisible, no gate switch; engaged hatchlings exempt */
     drawSquad();      /* Warlock + nun pet + Doomguard (rigged GLB) */
     drawCloaks();     /* red cloaks on buyers + vendor display */
     drawPlayerBones(); /* fallen group members, persistent */
@@ -29310,7 +29527,7 @@ function frame(ts){
           (0.08+0.03*Math.sin(time*2.7))*_gv);}}
     drawEggFx(); /* ember egg glow + hatchling eye halos */
     drawSquadFx(); /* shadow/fire/fel cast, beams, doom ring, rain */
-    drawGearGlow(); /* strategic rarity glow: eyes/chest/leg chains/blade */
+    drawGearGlow(); /* strategic white glow: eyes/chest/leg chains/blade */
     /* CONSECRATION: visually impactful for its ENTIRE duration -
        layered counter-rotating rune rings, bright holy disc, light
        shaft, pulse wave every second, flames licking the dragon
