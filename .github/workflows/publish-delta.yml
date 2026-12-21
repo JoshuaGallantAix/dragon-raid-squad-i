@@ -1,0 +1,23 @@
+name: Publish delta
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip delta and remove obsolete models
+        run: |
+          unzip -o delta.zip
+          for f in README.md index.html assets/models/mh_plate_gear_lod1.glb assets/models/creature_dragon_lod1.glb assets/models/mh_cloth_gear_lod1.glb assets/models/dragon2_corridor.glb assets/models/dragon2_lair.glb assets/models/cave_corridor.glb assets/voices/pyraxion_death.mp3 assets/voices/pyraxion_emerge.mp3 assets/voices/pyraxion_low.mp3 assets/voices/pyraxion_magma.mp3 assets/voices/pyraxion_pull.mp3 assets/voices/pyraxion_shock.mp3 assets/voices/pyraxion_sons.mp3 assets/voices/pyraxion_wrath.mp3; do test -f "$f" || { echo "Missing $f"; exit 1; }; done
+          if grep -E 'creature_dragon\.glb|paladin_cloth\.glb|paladin_plate\.glb|royal_king\.glb|royal_queen\.glb' index.html; then echo "Obsolete model still referenced"; exit 1; fi
+          rm -f assets/models/creature_dragon.glb assets/models/paladin_cloth.glb assets/models/paladin_plate.glb assets/models/royal_king.glb assets/models/royal_queen.glb
+      - name: Commit updated build
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Publish updated Dragon Raid Squad I build"
+          git push
